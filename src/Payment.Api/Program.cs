@@ -27,6 +27,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInstallmentsQuery).Assembly));
 builder.Services.AddScoped<IInstallmentService, InstallmentService>();
+builder.Services.AddScoped<IBinService, BinService>();
 
 var app = builder.Build();
 
