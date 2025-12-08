@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Payment.Application.Interfaces;
 using Payment.Domain.Interfaces;
+using Payment.Infrastructure.Events;
 using Payment.Infrastructure.Persistence;
 using Payment.Infrastructure.Services;
 
@@ -14,6 +16,13 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
+        // DbContext kaydı
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        
+        // Domain Event Dispatcher
+        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+
+        // Services
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
 

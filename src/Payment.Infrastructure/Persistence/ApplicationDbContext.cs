@@ -1,16 +1,56 @@
 using Microsoft.EntityFrameworkCore;
+using Payment.Application.Interfaces;
+using Payment.Domain.Common;
 using Payment.Domain.Entities;
-using Payment.Domain.Interfaces;
 
 namespace Payment.Infrastructure.Persistence;
 
-public class ApplicationDbContext : DbContext, IUnitOfWork
+public class ApplicationDbContext : DbContext, IAppDbContext
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+    private readonly IDomainEventDispatcher? _domainEventDispatcher;
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options)
     {
     }
+    
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options,
+        IDomainEventDispatcher domainEventDispatcher)
+        : base(options)
+    {
+        _domainEventDispatcher = domainEventDispatcher;
+    }
 
-    public DbSet<Transaction> Transactions { get; set; }
+    public DbSet<Merchant> Merchants => Set<Merchant>();
+    public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<BinInfo> BinInfos => Set<BinInfo>();
+    public DbSet<InstallmentInfo> InstallmentInfos => Set<InstallmentInfo>();
+    public DbSet<InstallmentOption> InstallmentOptions => Set<InstallmentOption>();
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        // Domain Events dispatch (SaveChanges öncesi)
+        if (_domainEventDispatcher != null)
+        {
+            var entities = ChangeTracker.Entries<BaseEntity>()
+                .Where(e => e.Entity.DomainEvents.Any())
+                .Select(e => e.Entity)
+                .ToList();
+
+            var domainEvents = entities
+                .SelectMany(e => e.DomainEvents)
+                .ToList();
+
+            // Event'leri temizle
+            entities.ForEach(e => e.ClearDomainEvents());
+
+            // Event'leri dispatch et
+            await _domainEventDispatcher.DispatchEventsAsync(domainEvents, cancellationToken);
+        }
+
+        return await base.SaveChangesAsync(cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,8 +59,46 @@ public class ApplicationDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<Transaction>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.OwnsOne(e => e.Amount);
+            entity.OwnsOne(e => e.Amount, amount =>
+            {
+                amount.Property(m => m.Amount).HasColumnName("Amount").HasColumnType("decimal(18,2)");
+                amount.Property(m => m.Currency).HasColumnName("Currency").HasMaxLength(3);
+            });
             entity.Property(e => e.Status).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<BinInfo>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.BinNumber).IsUnique();
+            entity.Property(e => e.BinNumber).HasMaxLength(8).IsRequired();
+            entity.Property(e => e.BankName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.BankCode).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.CardType).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.CardAssociation).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.CardBrand).HasConversion<string>().HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<InstallmentInfo>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.BinPrefix, e.BankCode });
+            entity.Property(e => e.BinPrefix).HasMaxLength(8).IsRequired();
+            entity.Property(e => e.BankCode).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.BankName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.CardType).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.CardAssociation).HasConversion<string>().HasMaxLength(20);
+            entity.HasMany(e => e.InstallmentOptions)
+                .WithOne()
+                .HasForeignKey(o => o.InstallmentInfoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InstallmentOption>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.InterestRate).HasColumnType("decimal(5,2)");
+            entity.Property(e => e.CommissionRate).HasColumnType("decimal(5,2)");
         });
 
         base.OnModelCreating(modelBuilder);

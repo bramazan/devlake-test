@@ -56,3 +56,9 @@ API'nin çalışıp çalışmadığını kontrol etmek için tarayıcınızdan S
 *   **Test Endpoint:** [http://localhost:8080/weatherforecast](http://localhost:8080/weatherforecast)
 
 Not: Şu an için sadece temel altyapı kuruldu, API üzerinde henüz iş mantığı endpointleri bulunmamaktadır.
+
+Docker:
+
+cd pos/Payment && docker compose down && docker compose build --no-cache api && docker compose up -d
+
+

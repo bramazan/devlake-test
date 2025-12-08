@@ -1,4 +1,3 @@
-using Payment.Domain.Entities;
 using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.ValueObjects;
@@ -7,10 +6,10 @@ namespace Payment.Infrastructure.Services;
 
 public class InstallmentService : IInstallmentService
 {
-    public Task<InstallmentInfo> GetInstallmentsAsync(string binNumber, Money price, CancellationToken cancellationToken = default)
+    public Task<InstallmentQueryResult?> GetInstallmentsAsync(string binNumber, Money price, CancellationToken cancellationToken = default)
     {
         // Dummy implementation for now
-        var installmentInfo = new InstallmentInfo
+        var result = new InstallmentQueryResult
         {
             BinNumber = binNumber,
             Price = price,
@@ -21,21 +20,21 @@ public class InstallmentService : IInstallmentService
             BankCode = "0015",
             Force3ds = true,
             IsCommercial = true,
-            InstallmentOptions = new List<InstallmentOption>
+            InstallmentOptions = new List<InstallmentOptionResult>
             {
-                new InstallmentOption
+                new InstallmentOptionResult
                 {
                     InstallmentNumber = 1,
                     InstallmentPrice = price,
                     TotalPrice = price
                 },
-                new InstallmentOption
+                new InstallmentOptionResult
                 {
                     InstallmentNumber = 3,
                     InstallmentPrice = new Money(price.Amount / 3, price.Currency),
                     TotalPrice = price
                 },
-                new InstallmentOption
+                new InstallmentOptionResult
                 {
                     InstallmentNumber = 6,
                     InstallmentPrice = new Money(price.Amount / 6, price.Currency),
@@ -44,6 +43,6 @@ public class InstallmentService : IInstallmentService
             }
         };
 
-        return Task.FromResult(installmentInfo);
+        return Task.FromResult<InstallmentQueryResult?>(result);
     }
 }

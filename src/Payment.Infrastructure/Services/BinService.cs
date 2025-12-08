@@ -16,17 +16,16 @@ public class BinService : IBinService
             return Task.FromResult<BinInfo?>(null);
         }
 
-        // Simulate finding a BIN
-        var binInfo = new BinInfo
-        {
-            BinNumber = binNumber,
-            BankName = "Garanti BBVA",
-            BankCode = "0062",
-            CardType = CardType.Credit,
-            CardAssociation = CardAssociation.MasterCard,
-            CardBrand = CardBrand.Bonus,
-            IsCommercial = false
-        };
+        // Simulate finding a BIN - using constructor
+        var binInfo = new BinInfo(
+            binNumber: binNumber,
+            bankName: "Garanti BBVA",
+            bankCode: "0062",
+            cardType: CardType.Credit,
+            cardAssociation: CardAssociation.MasterCard,
+            cardBrand: CardBrand.Bonus,
+            isCommercial: false
+        );
 
         return Task.FromResult<BinInfo?>(binInfo);
     }
