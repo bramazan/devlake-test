@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Payment.Application.Interfaces;
 using Payment.Domain.Interfaces;
 using Payment.Infrastructure.Events;
+using Payment.Infrastructure.Logging;
 using Payment.Infrastructure.Persistence;
 using Payment.Infrastructure.Services;
 
@@ -25,6 +26,25 @@ public static class DependencyInjection
         // Services
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
+
+        // Logging Configuration Options
+        services.Configure<LoggingOptions>(configuration.GetSection(LoggingOptions.SectionName));
+        services.Configure<ServiceOptions>(configuration.GetSection(ServiceOptions.SectionName));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Adds logging-related services to the service collection.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The service collection for chaining.</returns>
+    public static IServiceCollection AddLoggingServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Register logging options
+        services.Configure<LoggingOptions>(configuration.GetSection(LoggingOptions.SectionName));
+        services.Configure<ServiceOptions>(configuration.GetSection(ServiceOptions.SectionName));
 
         return services;
     }

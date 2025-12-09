@@ -3,44 +3,123 @@ using Microsoft.AspNetCore.Mvc;
 using Payment.Api.Infrastructure;
 using Payment.Application.Features.Installments.Queries;
 using Payment.Infrastructure;
+using Payment.Infrastructure.Logging;
 using Scalar.AspNetCore;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+// Create bootstrap logger for startup logging
+Log.Logger = LoggingConfiguration.CreateBootstrapLogger();
 
-builder.Host.UseSerilog((context, configuration) =>
-    configuration.ReadFrom.Configuration(context.Configuration));
-
-// Add services to the container.
-builder.Services.AddInfrastructure(builder.Configuration);
-
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
-
-builder.Services.AddControllers();
-
-builder.Services.AddOpenApi();
-
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInstallmentsQuery).Assembly));
-
-var app = builder.Build();
-
-app.UseExceptionHandler();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+try
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    Log.Information("Starting Payment API...");
+
+    var builder = WebApplication.CreateBuilder(args);
+
+    // Configure Serilog with structured logging
+    builder.Host.UseSerilog((context, services, configuration) =>
+    {
+        var serviceName = context.Configuration.GetValue<string>("Service:Name") ?? "payment-api";
+        var serviceVersion = context.Configuration.GetValue<string>("Service:Version");
+        var nodeName = context.Configuration.GetValue<string>("Service:Node") ?? Environment.MachineName;
+
+        var formatter = new StructuredLogFormatter(
+            serviceName,
+            serviceVersion,
+            context.HostingEnvironment.EnvironmentName,
+            nodeName);
+
+        configuration
+            .MinimumLevel.Information()
+            .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
+            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
+            .MinimumLevel.Override("System", Serilog.Events.LogEventLevel.Warning)
+            .Enrich.FromLogContext()
+            .Enrich.WithMachineName()
+            .Enrich.WithThreadId()
+            .Enrich.WithEnvironmentName()
+            .Enrich.With<SensitiveDataMaskingEnricher>()
+            .WriteTo.Async(a => a.Console(formatter))
+            .ReadFrom.Configuration(context.Configuration);
+    });
+
+    // Add services to the container.
+    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddLoggingServices(builder.Configuration);
+
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    builder.Services.AddProblemDetails();
+
+    builder.Services.AddControllers();
+
+    builder.Services.AddOpenApi();
+
+    builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInstallmentsQuery).Assembly));
+
+    var app = builder.Build();
+
+    // Use Correlation ID middleware - must be early in the pipeline
+    app.UseCorrelationId();
+
+    app.UseExceptionHandler();
+
+    // Configure the HTTP request pipeline.
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi();
+        app.MapScalarApiReference();
+    }
+
+    app.UseHttpsRedirection();
+
+    // Test endpoints
+    app.MapGet("/error-test", () =>
+    {
+        throw new Exception("Test exception");
+    });
+
+    // Logging test endpoint
+    app.MapGet("/log-test", (ILogger<Program> logger) =>
+    {
+        logger.LogInformation("Test log message with correlation ID");
+        logger.LogWarning("Test warning with {Parameter}", "test-value");
+        
+        using (logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["OrderId"] = 12345,
+            ["CustomerId"] = "cust-001",
+            ["Amount"] = 150.50m
+        }))
+        {
+            logger.LogInformation("Payment processing started");
+        }
+
+        return Results.Ok(new { message = "Log test completed", correlationId = CorrelationIdContext.CorrelationId });
+    });
+
+    // Sensitive data masking test endpoint
+    app.MapGet("/mask-test", (ILogger<Program> logger) =>
+    {
+        logger.LogInformation("Testing sensitive data masking: CardNumber={CardNumber}, CVV={CVV}, Email={Email}",
+            "4111111111111111", "123", "john.doe@example.com");
+        
+        return Results.Ok(new { message = "Sensitive data masking test completed - check logs" });
+    });
+
+    app.MapControllers();
+
+    Log.Information("Payment API started successfully");
+
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Payment API terminated unexpectedly");
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-app.UseHttpsRedirection();
-
-app.MapGet("/error-test", () =>
-{
-    throw new Exception("Test exception");
-});
-
-app.MapControllers();
-
-app.Run();
+// Make Program class accessible for integration tests
+public partial class Program { }
