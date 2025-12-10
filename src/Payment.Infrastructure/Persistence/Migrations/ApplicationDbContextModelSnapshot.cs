@@ -22,6 +22,45 @@ namespace Payment.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Payment.Domain.Entities.Bank", b =>
+                {
+                    b.Property<int>("BankId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BankId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Banks");
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.BinInfo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -73,6 +112,95 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("BinInfos");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.Connector", b =>
+                {
+                    b.Property<int>("ConnectorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BankId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SupportedFeatures")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ConnectorId");
+
+                    b.HasIndex("BankId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Connectors");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.ConnectorConfiguration", b =>
+                {
+                    b.Property<Guid>("ConfigurationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("ConnectorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ExtraCredentials")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ConfigurationId");
+
+                    b.HasIndex("ConnectorId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("ConnectorConfigurations");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.InstallmentInfo", b =>
@@ -256,6 +384,103 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Transactions");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.Connector", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Bank", "Bank")
+                        .WithMany()
+                        .HasForeignKey("BankId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Bank");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.ConnectorConfiguration", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Connector", "Connector")
+                        .WithMany()
+                        .HasForeignKey("ConnectorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Payment.Domain.ValueObjects.SecretValue", "ApiKey", b1 =>
+                        {
+                            b1.Property<Guid>("ConnectorConfigurationConfigurationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Value")
+                                .HasColumnType("text")
+                                .HasColumnName("ApiKey");
+
+                            b1.HasKey("ConnectorConfigurationConfigurationId");
+
+                            b1.ToTable("ConnectorConfigurations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConnectorConfigurationConfigurationId");
+                        });
+
+                    b.OwnsOne("Payment.Domain.ValueObjects.SecretValue", "ClientId", b1 =>
+                        {
+                            b1.Property<Guid>("ConnectorConfigurationConfigurationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Value")
+                                .HasColumnType("text")
+                                .HasColumnName("ClientId");
+
+                            b1.HasKey("ConnectorConfigurationConfigurationId");
+
+                            b1.ToTable("ConnectorConfigurations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConnectorConfigurationConfigurationId");
+                        });
+
+                    b.OwnsOne("Payment.Domain.ValueObjects.SecretValue", "ClientSecret", b1 =>
+                        {
+                            b1.Property<Guid>("ConnectorConfigurationConfigurationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Value")
+                                .HasColumnType("text")
+                                .HasColumnName("ClientSecret");
+
+                            b1.HasKey("ConnectorConfigurationConfigurationId");
+
+                            b1.ToTable("ConnectorConfigurations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConnectorConfigurationConfigurationId");
+                        });
+
+                    b.OwnsOne("Payment.Domain.ValueObjects.SecretValue", "StoreKey", b1 =>
+                        {
+                            b1.Property<Guid>("ConnectorConfigurationConfigurationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Value")
+                                .HasColumnType("text")
+                                .HasColumnName("StoreKey");
+
+                            b1.HasKey("ConnectorConfigurationConfigurationId");
+
+                            b1.ToTable("ConnectorConfigurations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConnectorConfigurationConfigurationId");
+                        });
+
+                    b.Navigation("ApiKey");
+
+                    b.Navigation("ClientId");
+
+                    b.Navigation("ClientSecret");
+
+                    b.Navigation("Connector");
+
+                    b.Navigation("StoreKey");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.InstallmentOption", b =>
