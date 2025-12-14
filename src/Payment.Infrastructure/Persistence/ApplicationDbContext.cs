@@ -24,6 +24,9 @@ public class ApplicationDbContext : DbContext, IAppDbContext
 
     public DbSet<Merchant> Merchants => Set<Merchant>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<Buyer> Buyers => Set<Buyer>();
+    public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<BasketItem> BasketItems => Set<BasketItem>();
     public DbSet<BinInfo> BinInfos => Set<BinInfo>();
     public DbSet<InstallmentInfo> InstallmentInfos => Set<InstallmentInfo>();
     public DbSet<InstallmentOption> InstallmentOptions => Set<InstallmentOption>();
@@ -61,16 +64,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
 
-        modelBuilder.Entity<Transaction>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.OwnsOne(e => e.Amount, amount =>
-            {
-                amount.Property(m => m.Amount).HasColumnName("Amount").HasColumnType("decimal(18,2)");
-                amount.Property(m => m.Currency).HasColumnName("Currency").HasMaxLength(3);
-            });
-            entity.Property(e => e.Status).HasConversion<string>();
-        });
+        // Transaction configuration moved to TransactionConfiguration.cs
 
         modelBuilder.Entity<BinInfo>(entity =>
         {

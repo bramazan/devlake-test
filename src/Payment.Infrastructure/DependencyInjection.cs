@@ -3,6 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Payment.Application.Interfaces;
 using Payment.Domain.Interfaces;
+using Payment.Infrastructure.Connectors;
+using Payment.Infrastructure.Connectors.Nestpay;
 using Payment.Infrastructure.Events;
 using Payment.Infrastructure.Logging;
 using Payment.Infrastructure.Persistence;
@@ -26,6 +28,14 @@ public static class DependencyInjection
         // Services
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
+        services.AddScoped<IConnectorRouter, ConnectorRouter>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
+        // Connectors
+        services.AddTransient<SimulatedPaymentConnector>();
+        services.AddScoped<NestpayTransformer>();
+        services.AddHttpClient<NestpayConnector>();
 
         // Logging Configuration Options
         services.Configure<LoggingOptions>(configuration.GetSection(LoggingOptions.SectionName));

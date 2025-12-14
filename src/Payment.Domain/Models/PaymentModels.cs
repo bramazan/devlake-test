@@ -1,0 +1,88 @@
+using Payment.Domain.ValueObjects;
+
+namespace Payment.Domain.Models;
+
+public class PaymentRequest
+{
+    public string TransactionId { get; set; } = string.Empty;
+    public string MerchantId { get; set; } = string.Empty;
+    public Money Amount { get; set; } = null!;
+    public int Installment { get; set; } = 1;
+    public CardInfo Card { get; set; } = null!;
+    public BuyerInfo? Buyer { get; set; }
+    public OrderInfo? Order { get; set; }
+    public AddressInfo? BillingAddress { get; set; }
+    public Dictionary<string, string> Metadata { get; set; } = new();
+}
+
+public class PaymentResponse
+{
+    public bool IsSuccess { get; set; }
+    public string TransactionId { get; set; } = string.Empty;
+    public string? PaymentId { get; set; }
+    public string? ConnectorPaymentId { get; set; }
+    public string? AuthCode { get; set; }
+    public string? HostReference { get; set; }
+    public string? Connector { get; set; }
+    public Money? Amount { get; set; }
+    public int Installment { get; set; }
+    public CardInfo? Card { get; set; }
+    public DateTime Timestamp { get; set; }
+    public PaymentError? Error { get; set; }
+}
+
+public class PaymentError
+{
+    public string Code { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public string? ConnectorCode { get; set; }
+    public string? ConnectorMessage { get; set; }
+}
+
+public class OrderInfo
+{
+    public string? Id { get; set; }
+    public string? Description { get; set; }
+    public List<OrderItem>? Items { get; set; }
+}
+
+public class OrderItem
+{
+    public string? Name { get; set; }
+    public int Quantity { get; set; }
+    public Money? Price { get; set; }
+}
+
+public class AddressInfo
+{
+    public string? ContactName { get; set; }
+    public string? City { get; set; }
+    public string? Country { get; set; }
+    public string? Address { get; set; }
+}
+
+public class RefundRequest
+{
+    public string TransactionId { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = string.Empty;
+}
+
+public class RefundResponse
+{
+    public bool IsSuccess { get; set; }
+    public string TransactionId { get; set; } = string.Empty;
+    public string ErrorMessage { get; set; } = string.Empty;
+}
+
+public class VoidRequest
+{
+    public string TransactionId { get; set; } = string.Empty;
+}
+
+public class VoidResponse
+{
+    public bool IsSuccess { get; set; }
+    public string TransactionId { get; set; } = string.Empty;
+    public string ErrorMessage { get; set; } = string.Empty;
+}

@@ -1,63 +1,161 @@
 using Payment.Domain.Common;
-using Payment.Domain.ValueObjects;
+using Payment.Domain.Enums;
 
 namespace Payment.Domain.Entities;
 
 public class Transaction : BaseEntity, IAggregateRoot
 {
+    // Foreign Keys
     public Guid MerchantId { get; private set; }
-    public string OrderId { get; private set; }
-    public Money Amount { get; private set; }
-    public string CardNumberMasked { get; private set; }
-    public string CardHolderName { get; private set; }
+    public Guid? SubMerchantId { get; private set; }
+    public Guid ConnectorConfigId { get; private set; }
+    public Guid? CardId { get; private set; }
+    public Guid? BuyerId { get; private set; }
+    public Guid? BillingAddressId { get; private set; }  // FK → addresses table
+    public Guid? ShippingAddressId { get; private set; } // FK → addresses table
+    
+    // Business Fields
+    public string OrderId { get; private set; } = string.Empty;
+    public string? ExternalId { get; private set; }
+    public decimal Amount { get; private set; }          // DECIMAL(19,4)
+    public decimal PaidAmount { get; private set; }      // DECIMAL(19,4)
+    public string Currency { get; private set; } = "TRY";
+    public int InstallmentCount { get; private set; } = 1;
+    public decimal CommissionRate { get; private set; }  // DECIMAL(8,4)
+    public decimal CommissionAmount { get; private set; } // DECIMAL(19,4)
+    
+    // Status & Type
     public TransactionStatus Status { get; private set; }
-    public string? BankResponseCode { get; private set; }
-    public string? BankResponseMessage { get; private set; }
-    public string? BankTransactionId { get; private set; }
-
-    private Transaction() { } // For EF Core
-
-    public Transaction(Guid merchantId, string orderId, Money amount, string cardNumberMasked, string cardHolderName)
+    public OperationType OperationType { get; private set; }
+    public PaymentType PaymentType { get; private set; }
+    public PaymentMethod PaymentMethod { get; private set; }
+    
+    // Error Info
+    public string? ErrorCode { get; private set; }
+    public string? ErrorMessage { get; private set; }
+    
+    // Audit Fields (NO deleted_at for transactions - regulatory compliance)
+    public Guid? CreatedBy { get; private set; }
+    public Guid? UpdatedBy { get; private set; }
+    
+    // Navigation Properties
+    public Merchant Merchant { get; private set; } = null!;
+    // public SubMerchant? SubMerchant { get; private set; }
+    public ConnectorConfiguration ConnectorConfig { get; private set; } = null!;
+    // public Card? Card { get; private set; }
+    public Buyer? Buyer { get; private set; }
+    public Address? BillingAddress { get; private set; }  // Changed from BillingAddress type
+    public Address? ShippingAddress { get; private set; } // Changed from ShippingAddress type
+    public ICollection<BasketItem> BasketItems { get; private set; } = new List<BasketItem>();
+    // public ICollection<TransactionProviderResponse> ProviderResponses { get; private set; } = new List<TransactionProviderResponse>();
+    // public TransactionMetadata? Metadata { get; private set; }
+    
+    private Transaction() { } // EF Core için
+    
+    public Transaction(
+        Guid merchantId,
+        Guid connectorConfigId,
+        string orderId,
+        decimal amount,
+        string currency,
+        OperationType operationType,
+        PaymentType paymentType,
+        PaymentMethod paymentMethod,
+        int installmentCount = 1,
+        string? externalId = null,
+        Guid? subMerchantId = null,
+        Guid? cardId = null,
+        Guid? createdBy = null)
     {
         MerchantId = merchantId;
+        ConnectorConfigId = connectorConfigId;
         OrderId = orderId;
         Amount = amount;
-        CardNumberMasked = cardNumberMasked;
-        CardHolderName = cardHolderName;
+        Currency = currency;
+        OperationType = operationType;
+        PaymentType = paymentType;
+        PaymentMethod = paymentMethod;
+        InstallmentCount = installmentCount;
+        ExternalId = externalId;
+        SubMerchantId = subMerchantId;
+        CardId = cardId;
         Status = TransactionStatus.Created;
+        PaidAmount = 0;
+        CreatedBy = createdBy;
     }
-
-    public void MarkAsProcessing()
+    
+    // Domain Methods
+    public void SetBuyer(Buyer buyer)
+    {
+        Buyer = buyer;
+        BuyerId = buyer.Id;
+    }
+    
+    /// <summary>
+    /// Sets the billing address. Address must have AddressType.Billing.
+    /// </summary>
+    public void SetBillingAddress(Address address)
+    {
+        if (address.AddressType != AddressType.Billing)
+            throw new InvalidOperationException("Address must be of type Billing");
+        
+        BillingAddress = address;
+        BillingAddressId = address.Id;
+    }
+    
+    /// <summary>
+    /// Sets the shipping address. Address must have AddressType.Shipping.
+    /// </summary>
+    public void SetShippingAddress(Address address)
+    {
+        if (address.AddressType != AddressType.Shipping)
+            throw new InvalidOperationException("Address must be of type Shipping");
+        
+        ShippingAddress = address;
+        ShippingAddressId = address.Id;
+    }
+    
+    public void AddBasketItem(BasketItem item)
+    {
+        BasketItems.Add(item);
+    }
+    
+    public void SetCommission(decimal rate, decimal amount)
+    {
+        CommissionRate = rate;
+        CommissionAmount = amount;
+    }
+    
+    public void MarkAsProcessing(Guid? updatedBy = null)
     {
         Status = TransactionStatus.Processing;
+        UpdatedBy = updatedBy;
     }
-
-    public void MarkAsAuthorized(string bankTransactionId)
+    
+    public void MarkAsAuthorized(Guid? updatedBy = null)
     {
         Status = TransactionStatus.Authorized;
-        BankTransactionId = bankTransactionId;
+        UpdatedBy = updatedBy;
     }
-
-    public void MarkAsCompleted()
+    
+    public void MarkAsCompleted(decimal paidAmount, Guid? updatedBy = null)
     {
         Status = TransactionStatus.Completed;
+        PaidAmount = paidAmount;
+        UpdatedBy = updatedBy;
     }
-
-    public void MarkAsFailed(string code, string message)
+    
+    public void MarkAsFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
     {
         Status = TransactionStatus.Failed;
-        BankResponseCode = code;
-        BankResponseMessage = message;
+        ErrorCode = errorCode;
+        ErrorMessage = errorMessage;
+        UpdatedBy = updatedBy;
     }
-}
-
-public enum TransactionStatus
-{
-    Created,
-    Processing,
-    Authorized,
-    Completed,
-    Failed,
-    Refunded,
-    Canceled
+    
+    public void MarkAsCanceled(Guid? updatedBy = null)
+    {
+        Status = TransactionStatus.Canceled;
+        UpdatedBy = updatedBy;
+    }
 }

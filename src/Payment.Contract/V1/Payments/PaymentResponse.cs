@@ -4,7 +4,7 @@ namespace Payment.Contract.V1.Payments;
 
 public class PaymentResponse
 {
-    public bool Success { get; set; }
+    public bool IsSuccess { get; set; }
     public string TransactionId { get; set; } = string.Empty;
     public string? PaymentId { get; set; }
     public string? ConnectorPaymentId { get; set; }
@@ -30,9 +30,6 @@ public class PaymentError
 {
     public string Code { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
-    public string Category { get; set; } = string.Empty;
     public string? ConnectorCode { get; set; }
     public string? ConnectorMessage { get; set; }
-    public Dictionary<string, object>? Details { get; set; }
-    public string? TraceId { get; set; }
 }
