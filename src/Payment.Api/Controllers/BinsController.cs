@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Application.Features.Bins.Queries;
@@ -6,7 +7,8 @@ using Payment.Contract.V1.Bins;
 namespace Payment.Api.Controllers;
 
 [ApiController]
-[Route("v1/bins")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/bins")]
 public class BinsController : ControllerBase
 {
     private readonly ISender _sender;

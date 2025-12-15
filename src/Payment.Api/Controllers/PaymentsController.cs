@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Application.Features.Payments.Commands.CreatePayment;
@@ -7,7 +8,8 @@ using Payment.Contract.V1.Payments;
 namespace Payment.Api.Controllers;
 
 [ApiController]
-[Route("v1/payments")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/payments")]
 public class PaymentsController : ControllerBase
 {
     private readonly IMediator _mediator;

@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Api.Infrastructure;
@@ -49,6 +50,31 @@ try
 
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
+
+    // Configure API Versioning
+    builder.Services.AddApiVersioning(options =>
+    {
+        // Default version: 1.0
+        options.DefaultApiVersion = new ApiVersion(1, 0);
+
+        // Use default version when not specified
+        options.AssumeDefaultVersionWhenUnspecified = true;
+
+        // Report version information in response headers
+        options.ReportApiVersions = true;
+
+        // Read version from URL segment: /v1/payments
+        options.ApiVersionReader = new UrlSegmentApiVersionReader();
+    })
+    .AddMvc()
+    .AddApiExplorer(options =>
+    {
+        // OpenAPI grouping format: 'v1', 'v2'
+        options.GroupNameFormat = "'v'VVV";
+
+        // Replace {version} placeholder in routes
+        options.SubstituteApiVersionInUrl = true;
+    });
 
     builder.Services.AddControllers();
 

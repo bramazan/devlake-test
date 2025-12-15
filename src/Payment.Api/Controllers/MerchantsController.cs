@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Application.Features.Merchants.Commands.CreateMerchant;
@@ -10,7 +11,8 @@ using Payment.Contract.V1.Merchants;
 namespace Payment.Api.Controllers;
 
 [ApiController]
-[Route("v1/merchants")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/merchants")]
 public class MerchantsController : ControllerBase
 {
     private readonly IMediator _mediator;

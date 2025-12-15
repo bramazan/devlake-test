@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Application.Features.Installments.Queries;
@@ -7,7 +8,8 @@ using Payment.Domain.ValueObjects;
 namespace Payment.Api.Controllers;
 
 [ApiController]
-[Route("v1/installments")]
+[ApiVersion("1.0")]
+[Route("v{version:apiVersion}/installments")]
 public class InstallmentsController : ControllerBase
 {
     private readonly ISender _sender;
