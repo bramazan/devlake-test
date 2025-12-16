@@ -34,6 +34,17 @@ public class Transaction : BaseEntity, IAggregateRoot
     public string? ErrorCode { get; private set; }
     public string? ErrorMessage { get; private set; }
     
+    // 3D Secure Fields
+    public string? ThreeDSessionId { get; private set; }
+    public DateTime? ThreeDInitiatedAt { get; private set; }
+    public DateTime? ThreeDCompletedAt { get; private set; }
+    
+    // 3D Secure Callback Data
+    public string? Cavv { get; private set; }
+    public string? Eci { get; private set; }
+    public string? Xid { get; private set; }
+    public string? MdStatus { get; private set; }
+    
     // Audit Fields (NO deleted_at for transactions - regulatory compliance)
     public Guid? CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
@@ -161,5 +172,64 @@ public class Transaction : BaseEntity, IAggregateRoot
     {
         Status = TransactionStatus.Canceled;
         UpdatedBy = updatedBy;
+    }
+    
+    // 3D Secure Domain Methods
+    
+    /// <summary>
+    /// Initiates 3D Secure flow with the given session ID
+    /// </summary>
+    public void InitThreeDS(string sessionId, Guid? updatedBy = null)
+    {
+        if (Status != TransactionStatus.Created && Status != TransactionStatus.Processing)
+            throw new InvalidOperationException($"Cannot init 3DS from status {Status}");
+        
+        ThreeDSessionId = sessionId;
+        ThreeDInitiatedAt = DateTime.UtcNow;
+        Status = TransactionStatus.ThreeDInitiated;
+        UpdatedBy = updatedBy;
+    }
+    
+    /// <summary>
+    /// Marks transaction as pending 3DS callback
+    /// </summary>
+    public void MarkAsThreeDPending(Guid? updatedBy = null)
+    {
+        Status = TransactionStatus.ThreeDPending;
+        UpdatedBy = updatedBy;
+    }
+    
+    /// <summary>
+    /// Marks 3D Secure verification as completed successfully
+    /// </summary>
+    public void MarkAsThreeDCompleted(Guid? updatedBy = null)
+    {
+        ThreeDCompletedAt = DateTime.UtcNow;
+        Status = TransactionStatus.ThreeDCompleted;
+        UpdatedBy = updatedBy;
+    }
+    
+    /// <summary>
+    /// Marks 3D Secure verification as failed
+    /// </summary>
+    public void MarkAsThreeDFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
+    {
+        Status = TransactionStatus.ThreeDFailed;
+        ErrorCode = errorCode;
+        ErrorMessage = errorMessage;
+        UpdatedBy = updatedBy;
+        
+        AddDomainEvent(new Events.PaymentFailedEvent(Id, MerchantId, errorCode, errorMessage));
+    }
+    
+    /// <summary>
+    /// Sets 3D Secure callback data from bank response
+    /// </summary>
+    public void SetThreeDSecureData(string? cavv, string? eci, string? xid, string? mdStatus)
+    {
+        Cavv = cavv;
+        Eci = eci;
+        Xid = xid;
+        MdStatus = mdStatus;
     }
 }

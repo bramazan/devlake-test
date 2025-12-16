@@ -1,7 +1,9 @@
 using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Payment.Application.Features.Payments.Commands.Complete3DSecure;
 using Payment.Application.Features.Payments.Commands.CreatePayment;
+using Payment.Application.Features.Payments.Commands.InitThreeDSecure;
 using Payment.Application.Features.Payments.Queries.GetPayment;
 using Payment.Contract.V1.Payments;
 
@@ -37,5 +39,50 @@ public class PaymentsController : ControllerBase
         var query = new GetPaymentQuery(id);
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : NotFound(result.Error);
+    }
+
+    /// <summary>
+    /// Initialize 3D Secure flow for an existing transaction
+    /// </summary>
+    [HttpPost("{id:guid}/3ds/init")]
+    [ProducesResponseType(typeof(InitThreeDSecureResponse), 200)]
+    [ProducesResponseType(typeof(InitThreeDSecureResponse), 400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> InitThreeDSecure(Guid id, [FromBody] InitThreeDSecureRequest request, CancellationToken ct)
+    {
+        var command = new InitThreeDSecureCommand(id, request);
+        var result = await _mediator.Send(command, ct);
+        
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+        
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Complete 3D Secure payment after successful bank verification.
+    /// Must be called after 3DS callback has verified the transaction (status = ThreeDCompleted).
+    /// </summary>
+    [HttpPost("{id:guid}/3ds/complete")]
+    [ProducesResponseType(typeof(Complete3DSecureResponse), 200)]
+    [ProducesResponseType(typeof(Complete3DSecureResponse), 400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> Complete3DSecure(Guid id, CancellationToken ct)
+    {
+        var command = new Complete3DSecureCommand(id);
+        var result = await _mediator.Send(command, ct);
+        
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+        
+        return Ok(result.Value);
     }
 }

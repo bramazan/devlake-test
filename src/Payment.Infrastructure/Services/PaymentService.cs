@@ -239,4 +239,376 @@ public class PaymentService : IPaymentService
 
         return Result<ContractV1.PaymentResponse>.Success(response);
     }
+
+    public async Task<Result<ContractV1.InitThreeDSecureResponse>> InitThreeDSecureAsync(
+        Guid transactionId, 
+        ContractV1.InitThreeDSecureRequest request, 
+        CancellationToken ct = default)
+    {
+        try
+        {
+            // 1. Load Transaction
+            var transaction = await _transactionRepository.GetByIdAsync(transactionId, ct);
+            if (transaction == null)
+            {
+                return Result<ContractV1.InitThreeDSecureResponse>.Failure(
+                    ErrorCodes.TransactionNotFound, 
+                    "Transaction not found", 
+                    ErrorCategories.NotFound);
+            }
+
+            // 2. Validate Transaction Status (must be Created or Processing)
+            if (transaction.Status != TransactionStatus.Created && 
+                transaction.Status != TransactionStatus.Processing)
+            {
+                return Result<ContractV1.InitThreeDSecureResponse>.Failure(
+                    ErrorCodes.InvalidStatus, 
+                    $"Cannot init 3DS for transaction in status {transaction.Status}", 
+                    ErrorCategories.Validation);
+            }
+
+            // 3. Generate 3DS Session ID
+            var threeDSessionId = Guid.NewGuid().ToString("N");
+            
+            // 4. Get Connector Configuration
+            var connectorConfig = await _connectorConfigRepository.GetByIdAsync(transaction.ConnectorConfigId, ct);
+            if (connectorConfig == null)
+            {
+                return Result<ContractV1.InitThreeDSecureResponse>.Failure(
+                    ErrorCodes.ConfigurationError, 
+                    "Connector configuration not found", 
+                    ErrorCategories.SystemError);
+            }
+
+            // 5. Get Connector
+            var connector = _connectorRouter.GetConnector(connectorConfig);
+
+            // 6. Build 3DS Init Request
+            var threeDInitRequest = new DomainModel.ThreeDSecure.ThreeDSecureInitRequest
+            {
+                Amount = transaction.Amount,
+                Currency = transaction.Currency,
+                InstallmentCount = transaction.InstallmentCount,
+                CallbackUrl = $"/api/v1/3ds/callback/{threeDSessionId}",
+                CancelUrl = request.CancelUrl ?? "",
+                OrderId = transaction.OrderId
+            };
+
+            var routerData = PaymentRouterData<DomainModel.ThreeDSecure.ThreeDSecureInitRequest, DomainModel.ThreeDSecure.ThreeDSecureInitResponse>.Create(
+                flowId: threeDSessionId,
+                merchantId: transaction.MerchantId.ToString(),
+                config: connectorConfig,
+                request: threeDInitRequest,
+                authType: new ConnectorAuthType.NoAuth()
+            );
+
+            // 7. Call Connector Initialize3DSecureAsync
+            _logger.LogInformation("3DS Init started: TransactionId={TransactionId}, Connector={Connector}", 
+                transactionId, connector.ConnectorName);
+
+            var resultData = await connector.Initialize3DSecureAsync(routerData, ct);
+
+            // 8. Check result
+            if (resultData.Response == null || !resultData.Response.Success)
+            {
+                var errorCode = resultData.Response?.ErrorCode ?? "INIT_FAILED";
+                var errorMessage = resultData.Response?.ErrorMessage ?? "3DS initialization failed";
+
+                _logger.LogError("3DS Init failed: TransactionId={TransactionId}, Error={Error}", 
+                    transactionId, errorMessage);
+
+                return Result<ContractV1.InitThreeDSecureResponse>.Failure(
+                    errorCode, 
+                    errorMessage, 
+                    ErrorCategories.ConnectorError);
+            }
+
+            // 9. Update Transaction with 3DS Session
+            transaction.InitThreeDS(threeDSessionId);
+            _transactionRepository.Update(transaction);
+            await _dbContext.SaveChangesAsync(ct);
+
+            _logger.LogInformation("3DS Init completed: TransactionId={TransactionId}, SessionId={SessionId}, Method={Method}", 
+                transactionId, threeDSessionId, resultData.Response.Method);
+
+            // 10. Return Response
+            var expiresAt = DateTime.UtcNow.AddMinutes(5);
+            
+            return Result<ContractV1.InitThreeDSecureResponse>.Success(new ContractV1.InitThreeDSecureResponse
+            {
+                Success = true,
+                ThreeDSessionId = threeDSessionId,
+                Method = resultData.Response.Method.ToString(),
+                RedirectUrl = resultData.Response.RedirectUrl,
+                HtmlContent = resultData.Response.HtmlContent,
+                ExpiresAt = expiresAt
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error initializing 3DS for transaction {TransactionId}", transactionId);
+            return Result<ContractV1.InitThreeDSecureResponse>.Failure(
+                ErrorCodes.SystemError, 
+                ex.Message, 
+                ErrorCategories.SystemError);
+        }
+    }
+
+    public async Task<Result<ContractV1.ThreeDSecureCallbackResult>> ProcessThreeDSecureCallbackAsync(
+        string sessionId,
+        string? mdStatus,
+        string? cavv,
+        string? eci,
+        string? xid,
+        string? hash,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation("3DS Callback processing: SessionId={SessionId}, mdStatus={MdStatus}", 
+                sessionId, mdStatus);
+
+            // 1. Find Transaction by ThreeDSessionId
+            var transactions = await _transactionRepository.GetAllAsync(ct);
+            var transaction = transactions.FirstOrDefault(t => t.ThreeDSessionId == sessionId);
+
+            if (transaction == null)
+            {
+                _logger.LogWarning("3DS Callback failed: Session not found. SessionId={SessionId}", sessionId);
+                return Result<ContractV1.ThreeDSecureCallbackResult>.Failure(
+                    ErrorCodes.SessionNotFound,
+                    "3DS session not found",
+                    ErrorCategories.NotFound);
+            }
+
+            // 2. Check session not expired (5 min TTL)
+            var expiryTime = transaction.ThreeDInitiatedAt?.AddMinutes(5);
+            if (expiryTime.HasValue && DateTime.UtcNow > expiryTime.Value)
+            {
+                _logger.LogWarning("3DS Callback failed: Session expired. SessionId={SessionId}", sessionId);
+                transaction.MarkAsThreeDFailed("SESSION_EXPIRED", "3DS session has expired");
+                _transactionRepository.Update(transaction);
+                await _dbContext.SaveChangesAsync(ct);
+
+                return Result<ContractV1.ThreeDSecureCallbackResult>.Success(new ContractV1.ThreeDSecureCallbackResult
+                {
+                    Success = false,
+                    TransactionId = transaction.Id.ToString(),
+                    ErrorCode = "SESSION_EXPIRED",
+                    ErrorMessage = "3DS session has expired",
+                    RedirectUrl = "/payment/error" // Default error page
+                });
+            }
+
+            // 3. Check transaction not already processed
+            if (transaction.Status != TransactionStatus.ThreeDInitiated)
+            {
+                _logger.LogWarning("3DS Callback failed: Already processed. SessionId={SessionId}, Status={Status}", 
+                    sessionId, transaction.Status);
+                return Result<ContractV1.ThreeDSecureCallbackResult>.Success(new ContractV1.ThreeDSecureCallbackResult
+                {
+                    Success = false,
+                    TransactionId = transaction.Id.ToString(),
+                    ErrorCode = "ALREADY_PROCESSED",
+                    ErrorMessage = "3DS callback already processed",
+                    RedirectUrl = "/payment/error"
+                });
+            }
+
+            // 4. Get Connector and verify callback
+            var connectorConfig = await _connectorConfigRepository.GetByIdAsync(transaction.ConnectorConfigId, ct);
+            if (connectorConfig == null)
+            {
+                return Result<ContractV1.ThreeDSecureCallbackResult>.Failure(
+                    ErrorCodes.ConfigurationError,
+                    "Connector configuration not found",
+                    ErrorCategories.SystemError);
+            }
+
+            var connector = _connectorRouter.GetConnector(connectorConfig);
+
+            var callbackData = new DomainModel.ThreeDSecure.ThreeDSecureCallbackData
+            {
+                TransactionId = transaction.Id.ToString(),
+                MdStatus = mdStatus,
+                Cavv = cavv,
+                Eci = eci,
+                Xid = xid,
+                Hash = hash
+            };
+
+            var verificationResult = await connector.Verify3DSecureCallbackAsync(callbackData, ct);
+
+            // 5. Set 3DS data on transaction
+            transaction.SetThreeDSecureData(cavv, eci, xid, mdStatus);
+
+            // 6. Update transaction status based on mdStatus
+            bool isSuccessful = mdStatus == "1" && verificationResult.IsValid;
+
+            if (isSuccessful)
+            {
+                transaction.MarkAsThreeDCompleted();
+                _logger.LogInformation("3DS Callback completed successfully: TransactionId={TransactionId}", 
+                    transaction.Id);
+            }
+            else
+            {
+                var errorCode = verificationResult.ErrorMessage ?? "3DS_VERIFICATION_FAILED";
+                var errorMessage = $"3DS verification failed. mdStatus={mdStatus}";
+                transaction.MarkAsThreeDFailed(errorCode, errorMessage);
+                _logger.LogWarning("3DS Callback failed: TransactionId={TransactionId}, mdStatus={mdStatus}", 
+                    transaction.Id, mdStatus);
+            }
+
+            _transactionRepository.Update(transaction);
+            await _dbContext.SaveChangesAsync(ct);
+
+            return Result<ContractV1.ThreeDSecureCallbackResult>.Success(new ContractV1.ThreeDSecureCallbackResult
+            {
+                Success = isSuccessful,
+                TransactionId = transaction.Id.ToString(),
+                ErrorCode = isSuccessful ? null : "3DS_FAILED",
+                ErrorMessage = isSuccessful ? null : "3DS verification failed",
+                RedirectUrl = "/payment/result" // Default result page - merchant should configure
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing 3DS callback for session {SessionId}", sessionId);
+            return Result<ContractV1.ThreeDSecureCallbackResult>.Failure(
+                ErrorCodes.SystemError,
+                ex.Message,
+                ErrorCategories.SystemError);
+        }
+    }
+
+    public async Task<Result<ContractV1.Complete3DSecureResponse>> Complete3DSecureAsync(
+        Guid transactionId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation("3DS Complete started: TransactionId={TransactionId}", transactionId);
+
+            // 1. Load Transaction
+            var transaction = await _transactionRepository.GetByIdAsync(transactionId, ct);
+            if (transaction == null)
+            {
+                return Result<ContractV1.Complete3DSecureResponse>.Failure(
+                    ErrorCodes.TransactionNotFound,
+                    "Transaction not found",
+                    ErrorCategories.NotFound);
+            }
+
+            // 2. Validate Transaction Status (must be ThreeDCompleted)
+            if (transaction.Status != TransactionStatus.ThreeDCompleted)
+            {
+                // Check if already completed (idempotency)
+                if (transaction.Status == TransactionStatus.Completed)
+                {
+                    _logger.LogInformation("3DS Complete already processed: TransactionId={TransactionId}", transactionId);
+                    return Result<ContractV1.Complete3DSecureResponse>.Success(new ContractV1.Complete3DSecureResponse
+                    {
+                        TransactionId = transaction.Id,
+                        Status = "Completed",
+                        Message = "Payment already completed",
+                        ProvisionCode = null, // Already completed, no provision code stored
+                        CompletedAt = transaction.UpdatedAt ?? DateTime.UtcNow
+                    });
+                }
+
+                return Result<ContractV1.Complete3DSecureResponse>.Failure(
+                    ErrorCodes.InvalidStatus,
+                    $"Transaction is not in ThreeDCompleted status. Current: {transaction.Status}",
+                    ErrorCategories.Validation);
+            }
+
+            // 3. Get Connector Configuration
+            var connectorConfig = await _connectorConfigRepository.GetByIdAsync(transaction.ConnectorConfigId, ct);
+            if (connectorConfig == null)
+            {
+                return Result<ContractV1.Complete3DSecureResponse>.Failure(
+                    ErrorCodes.ConfigurationError,
+                    "Connector configuration not found",
+                    ErrorCategories.SystemError);
+            }
+
+            // 4. Get Connector
+            var connector = _connectorRouter.GetConnector(connectorConfig);
+
+            // 5. Build 3DS Complete Request
+            var completeRequest = new DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest
+            {
+                ThreeDSessionId = transaction.ThreeDSessionId ?? "",
+                TransactionId = transaction.Id.ToString(),
+                CallbackParameters = new Dictionary<string, string>
+                {
+                    ["Cavv"] = transaction.Cavv ?? "",
+                    ["Eci"] = transaction.Eci ?? "",
+                    ["Xid"] = transaction.Xid ?? "",
+                    ["MdStatus"] = transaction.MdStatus ?? ""
+                }
+            };
+
+            var routerData = PaymentRouterData<DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest, DomainModel.PaymentResponse>.Create(
+                flowId: transaction.ThreeDSessionId ?? Guid.NewGuid().ToString(),
+                merchantId: transaction.MerchantId.ToString(),
+                config: connectorConfig,
+                request: completeRequest,
+                authType: new ConnectorAuthType.NoAuth()
+            );
+
+            // 6. Execute 3DS Complete (Provision / Capture)
+            _logger.LogInformation("3DS Complete calling connector: TransactionId={TransactionId}, Connector={Connector}",
+                transactionId, connector.ConnectorName);
+
+            var resultData = await connector.Complete3DSecureAsync(routerData, ct);
+
+            // 7. Update Transaction based on result
+            if (resultData.Response != null && resultData.Response.IsSuccess)
+            {
+                transaction.MarkAsCompleted(transaction.Amount);
+
+                _transactionRepository.Update(transaction);
+                await _dbContext.SaveChangesAsync(ct);
+
+                _logger.LogInformation("3DS Complete succeeded: TransactionId={TransactionId}, ProvisionCode={ProvisionCode}",
+                    transactionId, resultData.Response.ProvisionCode);
+
+                return Result<ContractV1.Complete3DSecureResponse>.Success(new ContractV1.Complete3DSecureResponse
+                {
+                    TransactionId = transaction.Id,
+                    Status = "Completed",
+                    Message = "Payment completed successfully",
+                    ProvisionCode = resultData.Response.ProvisionCode,
+                    CompletedAt = transaction.UpdatedAt ?? DateTime.UtcNow
+                });
+            }
+            else
+            {
+                var errorCode = resultData.Response?.Error?.Code ?? "COMPLETE_FAILED";
+                var errorMessage = resultData.Response?.Error?.Message ?? "3DS completion failed";
+
+                transaction.MarkAsFailed(errorCode, errorMessage);
+                _transactionRepository.Update(transaction);
+                await _dbContext.SaveChangesAsync(ct);
+
+                _logger.LogWarning("3DS Complete failed: TransactionId={TransactionId}, Error={Error}",
+                    transactionId, errorMessage);
+
+                return Result<ContractV1.Complete3DSecureResponse>.Failure(
+                    errorCode,
+                    errorMessage,
+                    ErrorCategories.ConnectorError);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error completing 3DS for transaction {TransactionId}", transactionId);
+            return Result<ContractV1.Complete3DSecureResponse>.Failure(
+                ErrorCodes.SystemError,
+                ex.Message,
+                ErrorCategories.SystemError);
+        }
+    }
 }

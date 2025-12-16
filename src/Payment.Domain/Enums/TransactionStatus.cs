@@ -4,6 +4,10 @@ public enum TransactionStatus
 {
     Created,            // DB: CREATED
     Processing,         // DB: PROCESSING
+    ThreeDInitiated,    // DB: THREE_D_INITIATED - 3DS flow started
+    ThreeDPending,      // DB: THREE_D_PENDING - Waiting for 3DS callback
+    ThreeDCompleted,    // DB: THREE_D_COMPLETED - 3DS verification successful
+    ThreeDFailed,       // DB: THREE_D_FAILED - 3DS verification failed
     Authorized,         // DB: AUTHORIZED
     Completed,          // DB: COMPLETED
     Failed,             // DB: FAILED

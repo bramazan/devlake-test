@@ -23,6 +23,7 @@ public class PaymentResponse
     public string? ConnectorPaymentId { get; set; }
     public string? AuthCode { get; set; }
     public string? HostReference { get; set; }
+    public string? ProvisionCode { get; set; }
     public string? Connector { get; set; }
     public Money? Amount { get; set; }
     public int Installment { get; set; }

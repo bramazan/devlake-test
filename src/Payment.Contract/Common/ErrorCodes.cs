@@ -25,4 +25,10 @@ public static class ErrorCodes
     public const string InvalidRequest = "INVALID_REQUEST";
     public const string MerchantNotFound = "MERCHANT_NOT_FOUND";
     public const string TransactionNotFound = "TRANSACTION_NOT_FOUND";
+    
+    // 3D Secure
+    public const string InvalidStatus = "INVALID_STATUS";
+    public const string SessionNotFound = "SESSION_NOT_FOUND";
+    public const string SessionExpired = "SESSION_EXPIRED";
+    public const string ThreeDSVerificationFailed = "3DS_VERIFICATION_FAILED";
 }

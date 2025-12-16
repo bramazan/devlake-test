@@ -10,4 +10,15 @@ public interface IPaymentService
 {
     Task<Result<PaymentResponse>> ProcessPaymentAsync(PaymentRequest request, CancellationToken ct = default);
     Task<Result<PaymentResponse>> GetPaymentStatusAsync(Guid transactionId, CancellationToken ct = default);
+    Task<Result<InitThreeDSecureResponse>> InitThreeDSecureAsync(Guid transactionId, InitThreeDSecureRequest request, CancellationToken ct = default);
+    Task<Result<ThreeDSecureCallbackResult>> ProcessThreeDSecureCallbackAsync(
+        string sessionId, 
+        string? mdStatus, 
+        string? cavv, 
+        string? eci, 
+        string? xid, 
+        string? hash, 
+        CancellationToken ct = default);
+    
+    Task<Result<Complete3DSecureResponse>> Complete3DSecureAsync(Guid transactionId, CancellationToken ct = default);
 }
