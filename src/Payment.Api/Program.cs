@@ -2,6 +2,8 @@ using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Api.Infrastructure;
+using Payment.Api.Infrastructure.Middleware;
+using StackExchange.Redis;
 using Payment.Application.Features.Installments.Queries;
 using Payment.Infrastructure;
 using Payment.Infrastructure.Logging;
@@ -88,6 +90,13 @@ try
         options.SubstituteApiVersionInUrl = true;
     });
 
+    // Redis for Idempotency
+    builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
+    {
+        var configuration = sp.GetRequiredService<IConfiguration>();
+        return ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")!);
+    });
+
     builder.Services.AddControllers();
 
     builder.Services.AddOpenApi();
@@ -100,6 +109,9 @@ try
     app.UseCorrelationId();
 
     app.UseExceptionHandler();
+
+    // Idempotency Middleware
+    app.UseMiddleware<IdempotencyMiddleware>();
 
     // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())
