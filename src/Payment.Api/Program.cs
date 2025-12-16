@@ -7,6 +7,8 @@ using Payment.Infrastructure;
 using Payment.Infrastructure.Logging;
 using Scalar.AspNetCore;
 using Serilog;
+using HealthChecks.UI.Client;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 // Create bootstrap logger for startup logging
 Log.Logger = LoggingConfiguration.CreateBootstrapLogger();
@@ -47,6 +49,16 @@ try
     // Add services to the container.
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddLoggingServices(builder.Configuration);
+
+    builder.Services.AddHealthChecks()
+        .AddNpgSql(
+            connectionString: builder.Configuration.GetConnectionString("DefaultConnection")!,
+            name: "postgresql",
+            tags: new[] { "ready", "db" })
+        .AddRedis(
+            redisConnectionString: builder.Configuration.GetConnectionString("Redis")!,
+            name: "redis",
+            tags: new[] { "ready", "redis" });
 
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
@@ -133,6 +145,21 @@ try
     });
 
     app.MapControllers();
+
+    app.MapHealthChecks("/health/live", new HealthCheckOptions
+    {
+        Predicate = _ => false
+    });
+    
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready")
+    });
+    
+    app.MapHealthChecks("/health", new HealthCheckOptions
+    {
+        ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+    });
 
     Log.Information("Payment API started successfully");
 
