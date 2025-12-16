@@ -12,7 +12,7 @@ public class PaymentRouter : IPaymentRouter
         _strategies = strategies;
     }
 
-    public async Task<Result<string>> GetConnectorCodeAsync(string binNumber, string? merchantId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<IEnumerable<string>>> GetRoutesAsync(string binNumber, string? merchantId = null, CancellationToken cancellationToken = default)
     {
         var sortedStrategies = _strategies.OrderByDescending(s => s.Priority);
 
@@ -21,15 +21,14 @@ public class PaymentRouter : IPaymentRouter
             if (await strategy.CanHandleAsync(binNumber, merchantId, cancellationToken))
             {
                 var result = await strategy.ExecuteAsync(binNumber, merchantId, cancellationToken);
-                if (result.IsSuccess)
+                if (result.IsSuccess && result.Value.Any())
                 {
+                    // Return the first successful list of candidates
                     return result;
                 }
-                // If strategy executed but failed (e.g. Bank not mapped), should we try next strategy?
-                // Probably yes.
             }
         }
 
-        return Result<string>.Failure("No suitable route found.", "Routing.NoRoute", "NotFound");
+        return Result<IEnumerable<string>>.Failure("No suitable route found.", "Routing.NoRoute", "NotFound");
     }
 }

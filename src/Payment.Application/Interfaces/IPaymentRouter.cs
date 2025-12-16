@@ -4,5 +4,6 @@ namespace Payment.Application.Interfaces;
 
 public interface IPaymentRouter
 {
-    Task<Result<string>> GetConnectorCodeAsync(string binNumber, string? merchantId = null, CancellationToken cancellationToken = default);
+    // Returns ConnectorCodes or null/failure
+    Task<Result<IEnumerable<string>>> GetRoutesAsync(string binNumber, string? merchantId = null, CancellationToken cancellationToken = default);
 }

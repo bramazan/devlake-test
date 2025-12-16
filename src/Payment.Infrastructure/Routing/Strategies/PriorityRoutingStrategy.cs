@@ -26,17 +26,17 @@ public class PriorityRoutingStrategy : IRoutingStrategy
         return Task.FromResult(true);
     }
 
-    public async Task<Result<string>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
+    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
     {
         var cacheKey = $"routing:rules:{binNumber}:{merchantId ?? "global"}";
 
-        if (_cache.TryGetValue(cacheKey, out string? cachedConnectorCode))
+        if (_cache.TryGetValue(cacheKey, out IEnumerable<string>? cachedConnectorCodes))
         {
-            if (cachedConnectorCode == "NO_RULE")
+            if (cachedConnectorCodes == null || !cachedConnectorCodes.Any())
             {
-                return Result<string>.Failure("No rule found", "Routing.NoRule", "NotFound");
+                return Result<IEnumerable<string>>.Failure("No rule found", "Routing.NoRule", "NotFound");
             }
-            return Result<string>.Success(cachedConnectorCode!);
+            return Result<IEnumerable<string>>.Success(cachedConnectorCodes);
         }
 
         // Query active rules for this BIN matching (MerchantId == null OR MerchantId == merchantId)
@@ -45,15 +45,14 @@ public class PriorityRoutingStrategy : IRoutingStrategy
             .OrderByDescending(r => r.Priority)
             .ToListAsync(cancellationToken);
 
-        var bestRule = rules.FirstOrDefault();
-
-        if (bestRule != null)
+        if (rules.Any())
         {
-            _cache.Set(cacheKey, bestRule.TargetConnectorCode, TimeSpan.FromMinutes(10));
-            return Result<string>.Success(bestRule.TargetConnectorCode);
+            var codes = rules.Select(r => r.TargetConnectorCode).ToList();
+            _cache.Set(cacheKey, codes, TimeSpan.FromMinutes(10));
+            return Result<IEnumerable<string>>.Success(codes);
         }
 
-        _cache.Set(cacheKey, "NO_RULE", TimeSpan.FromMinutes(5));
-        return Result<string>.Failure("No rule found", "Routing.NoRule", "NotFound");
+        _cache.Set(cacheKey, Enumerable.Empty<string>(), TimeSpan.FromMinutes(5));
+        return Result<IEnumerable<string>>.Failure("No rule found", "Routing.NoRule", "NotFound");
     }
 }

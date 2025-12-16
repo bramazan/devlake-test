@@ -15,6 +15,7 @@ public class Merchant : BaseEntity, IAggregateRoot
     public bool IsMarketplace { get; private set; }
     public AddressInfo Address { get; private set; }
     public string? Url { get; private set; }
+    public string? PreferredBankCode { get; private set; }
     public string? Settings { get; private set; }
     public bool IsActive { get; private set; }
     

@@ -11,5 +11,5 @@ public interface IRoutingStrategy
     Task<bool> CanHandleAsync(string binNumber, string? merchantId, CancellationToken cancellationToken);
 
     // Returns ConnectorCode or null/failure
-    Task<Result<string>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken);
+    Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken);
 }

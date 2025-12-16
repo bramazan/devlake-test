@@ -9,6 +9,7 @@ using Payment.Infrastructure.Events;
 using Payment.Infrastructure.Logging;
 using Payment.Infrastructure.Persistence;
 using Payment.Infrastructure.Services;
+using Payment.Infrastructure.Resilience;
 
 namespace Payment.Infrastructure;
 
@@ -33,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRouter, Payment.Infrastructure.Routing.PaymentRouter>();
         services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.BinRoutingStrategy>();
         services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.PriorityRoutingStrategy>();
+        services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.CostRoutingStrategy>();
+        services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.MerchantPreferenceRoutingStrategy>();
         services.AddScoped<IConnectorRouter, ConnectorRouter>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -40,7 +43,9 @@ public static class DependencyInjection
         // Connectors
         services.AddTransient<SimulatedPaymentConnector>();
         services.AddScoped<NestpayTransformer>();
-        services.AddHttpClient<NestpayConnector>();
+        services.AddHttpClient<NestpayConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
 
         // Logging Configuration Options
         services.Configure<LoggingOptions>(configuration.GetSection(LoggingOptions.SectionName));

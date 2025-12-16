@@ -33,21 +33,21 @@ public class BinRoutingStrategy : IRoutingStrategy
         return true;
     }
 
-    public async Task<Result<string>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
+    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
     {
         var binResult = await _binService.GetBinInfoAsync(binNumber, cancellationToken);
         if (!binResult.IsSuccess || binResult.Value == null)
         {
-            return Result<string>.Failure("Bin not found", "Routing.BinNotFound", "NotFound");
+            return Result<IEnumerable<string>>.Failure("Bin not found", "Routing.BinNotFound", "NotFound");
         }
 
         var bankCode = binResult.Value.BankCode;
         if (_bankToConnectorMap.TryGetValue(bankCode, out var connectorCode))
         {
-            return Result<string>.Success(connectorCode);
+            return Result<IEnumerable<string>>.Success(new[] { connectorCode });
         }
 
         // Fallback or failure if bank not supported
-        return Result<string>.Failure($"No connector mapped for bank {bankCode}", "Routing.NoConnector", "Configuration");
+        return Result<IEnumerable<string>>.Failure($"No connector mapped for bank {bankCode}", "Routing.NoConnector", "Configuration");
     }
 }
