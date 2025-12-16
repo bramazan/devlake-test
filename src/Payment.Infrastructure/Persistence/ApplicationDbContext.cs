@@ -35,6 +35,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<Connector> Connectors => Set<Connector>();
     public DbSet<ConnectorConfiguration> ConnectorConfigurations => Set<ConnectorConfiguration>();
     public DbSet<Bin> Bins => Set<Bin>();
+    public DbSet<RoutingRule> RoutingRules => Set<RoutingRule>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

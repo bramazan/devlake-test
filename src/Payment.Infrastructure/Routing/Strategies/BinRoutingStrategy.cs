@@ -24,7 +24,7 @@ public class BinRoutingStrategy : IRoutingStrategy
 
     public int Priority => 10; // High priority (Specific rule)
 
-    public async Task<bool> CanHandleAsync(string binNumber, CancellationToken cancellationToken)
+    public async Task<bool> CanHandleAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(binNumber) || binNumber.Length < 6)
             return false;
@@ -33,7 +33,7 @@ public class BinRoutingStrategy : IRoutingStrategy
         return true;
     }
 
-    public async Task<Result<string>> ExecuteAsync(string binNumber, CancellationToken cancellationToken)
+    public async Task<Result<string>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
     {
         var binResult = await _binService.GetBinInfoAsync(binNumber, cancellationToken);
         if (!binResult.IsSuccess || binResult.Value == null)

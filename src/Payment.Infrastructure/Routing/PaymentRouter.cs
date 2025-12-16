@@ -12,15 +12,15 @@ public class PaymentRouter : IPaymentRouter
         _strategies = strategies;
     }
 
-    public async Task<Result<string>> GetConnectorCodeAsync(string binNumber, CancellationToken cancellationToken = default)
+    public async Task<Result<string>> GetConnectorCodeAsync(string binNumber, string? merchantId = null, CancellationToken cancellationToken = default)
     {
         var sortedStrategies = _strategies.OrderByDescending(s => s.Priority);
 
         foreach (var strategy in sortedStrategies)
         {
-            if (await strategy.CanHandleAsync(binNumber, cancellationToken))
+            if (await strategy.CanHandleAsync(binNumber, merchantId, cancellationToken))
             {
-                var result = await strategy.ExecuteAsync(binNumber, cancellationToken);
+                var result = await strategy.ExecuteAsync(binNumber, merchantId, cancellationToken);
                 if (result.IsSuccess)
                 {
                     return result;

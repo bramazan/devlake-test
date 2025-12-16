@@ -32,6 +32,7 @@ public static class DependencyInjection
         // Routing
         services.AddScoped<IPaymentRouter, Payment.Infrastructure.Routing.PaymentRouter>();
         services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.BinRoutingStrategy>();
+        services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.PriorityRoutingStrategy>();
         services.AddScoped<IConnectorRouter, ConnectorRouter>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
