@@ -29,7 +29,11 @@ public enum ConnectorType
     ZiraatVPOS,        // Ziraat Bankası
     KuveytTurkVPOS,    // Kuveyt Türk
     EnparaVPOS,        // Enpara (QNB)
-    
+    Halkbank,          // Halkbank
+    Anadolubank,       // Anadolubank
+    Akbank,            // Akbank
+    Vakifbank,         // Vakifbank
+
     // Genel
     Custom             // Özel entegrasyonlar
 }

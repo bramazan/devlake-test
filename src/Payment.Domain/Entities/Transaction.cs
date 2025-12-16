@@ -143,6 +143,8 @@ public class Transaction : BaseEntity, IAggregateRoot
         Status = TransactionStatus.Completed;
         PaidAmount = paidAmount;
         UpdatedBy = updatedBy;
+
+        AddDomainEvent(new Events.PaymentCompletedEvent(Id, MerchantId, PaidAmount, Currency));
     }
     
     public void MarkAsFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
@@ -151,6 +153,8 @@ public class Transaction : BaseEntity, IAggregateRoot
         ErrorCode = errorCode;
         ErrorMessage = errorMessage;
         UpdatedBy = updatedBy;
+
+        AddDomainEvent(new Events.PaymentFailedEvent(Id, MerchantId, errorCode, errorMessage));
     }
     
     public void MarkAsCanceled(Guid? updatedBy = null)

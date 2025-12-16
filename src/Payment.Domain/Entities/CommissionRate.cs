@@ -1,9 +1,6 @@
-using Payment.Contract.Common;
 using Payment.Domain.Common;
 
-namespace Payment.Domain.Entities;
-
-public class CommissionRate : Entity
+public class CommissionRate : BaseEntity
 {
     public string BankCode { get; set; } = string.Empty;
     public string? CardAssociation { get; set; } // Visa, Master

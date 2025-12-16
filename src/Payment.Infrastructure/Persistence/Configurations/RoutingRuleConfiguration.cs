@@ -20,5 +20,13 @@ public class RoutingRuleConfiguration : IEntityTypeConfiguration<RoutingRule>
         builder.HasIndex(e => e.BinNumber);
         
         builder.Property(e => e.IsActive).HasDefaultValue(true);
+
+        builder.Property(e => e.MinAmount)
+            .HasPrecision(18, 2)
+            .IsRequired(false);
+
+        builder.Property(e => e.MaxAmount)
+            .HasPrecision(18, 2)
+            .IsRequired(false);
     }
 }

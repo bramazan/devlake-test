@@ -102,6 +102,8 @@ try
         options.Configuration = builder.Configuration.GetConnectionString("Redis");
     });
 
+    builder.Services.AddMemoryCache();
+
     builder.Services.AddControllers();
 
     builder.Services.AddOpenApi();

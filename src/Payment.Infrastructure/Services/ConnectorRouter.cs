@@ -10,10 +10,12 @@ namespace Payment.Infrastructure.Services;
 public class ConnectorRouter : IConnectorRouter
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly IMetricsCollector _metricsCollector;
 
-    public ConnectorRouter(IServiceProvider serviceProvider)
+    public ConnectorRouter(IServiceProvider serviceProvider, IMetricsCollector metricsCollector)
     {
         _serviceProvider = serviceProvider;
+        _metricsCollector = metricsCollector;
     }
 
     public IPaymentConnector GetConnector(ConnectorConfiguration config)
@@ -23,10 +25,11 @@ public class ConnectorRouter : IConnectorRouter
             // Fallback if Connector entity is not loaded, though it should be.
             // In a real scenario, we might throw or try to load it.
             // For now, assuming it's loaded or we can infer from other properties if needed.
-            return _serviceProvider.GetRequiredService<SimulatedPaymentConnector>();
+            var conn = _serviceProvider.GetRequiredService<SimulatedPaymentConnector>();
+            return new Connectors.Decorators.MetricCollectingConnectorDecorator(conn, _metricsCollector);
         }
 
-        return config.Connector.Type switch
+        IPaymentConnector connector = config.Connector.Type switch
         {
             Domain.Enums.ConnectorType.Nestpay or
             Domain.Enums.ConnectorType.AkbankNestpay or
@@ -34,7 +37,19 @@ public class ConnectorRouter : IConnectorRouter
             Domain.Enums.ConnectorType.TFKBNestpay or
             Domain.Enums.ConnectorType.AnadoluNestpay => _serviceProvider.GetRequiredService<NestpayConnector>(),
             
+            Domain.Enums.ConnectorType.Halkbank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Halkbank.HalkbankConnector>(),
+            
+            Domain.Enums.ConnectorType.IsBankVPOS => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.IsBank.IsBankConnector>(),
+
+            Domain.Enums.ConnectorType.Anadolubank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankConnector>(),
+
+            Domain.Enums.ConnectorType.Akbank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Akbank.AkbankConnector>(),
+
+            Domain.Enums.ConnectorType.Vakifbank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Vakifbank.VakifbankConnector>(),
+
             _ => _serviceProvider.GetRequiredService<SimulatedPaymentConnector>()
         };
+
+        return new Connectors.Decorators.MetricCollectingConnectorDecorator(connector, _metricsCollector);
     }
 }

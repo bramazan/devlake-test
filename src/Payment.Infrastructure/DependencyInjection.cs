@@ -47,12 +47,53 @@ public static class DependencyInjection
             .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
             .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
 
+        services.AddScoped<Payment.Infrastructure.Connectors.Halkbank.HalkbankTransformer>();
+        services.AddHttpClient<Payment.Infrastructure.Connectors.Halkbank.HalkbankConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
+
+        services.AddScoped<Payment.Infrastructure.Connectors.IsBank.IsBankTransformer>();
+        services.AddHttpClient<Payment.Infrastructure.Connectors.IsBank.IsBankConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
+
+        services.AddScoped<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankTransformer>();
+        services.AddHttpClient<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
+
+        services.AddScoped<Payment.Infrastructure.Connectors.Akbank.AkbankTransformer>();
+        services.AddHttpClient<Payment.Infrastructure.Connectors.Akbank.AkbankConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
+
+        services.AddScoped<Payment.Infrastructure.Connectors.DenizBank.DenizBankTransformer>();
+        services.AddHttpClient<Payment.Infrastructure.Connectors.DenizBank.DenizBankConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
+
+        services.AddScoped<Payment.Infrastructure.Connectors.Vakifbank.VakifbankTransformer>();
+        services.AddHttpClient<Payment.Infrastructure.Connectors.Vakifbank.VakifbankConnector>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
+
+        // Metrics & Performance
+        services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp => 
+            StackExchange.Redis.ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis") ?? "localhost"));
+        services.AddScoped<Payment.Domain.Interfaces.IMetricsCollector, Payment.Infrastructure.Services.Metrics.RedisMetricsCollector>();
+
         // Logging Configuration Options
         services.Configure<LoggingOptions>(configuration.GetSection(LoggingOptions.SectionName));
         services.Configure<ServiceOptions>(configuration.GetSection(ServiceOptions.SectionName));
 
         // Background Jobs
         services.AddHostedService<Payment.Infrastructure.BackgroundJobs.BinSyncWorker>();
+        services.AddHostedService<Payment.Infrastructure.BackgroundJobs.WebhookOutboxWorker>();
+
+        // Svix & Webhook
+        services.Configure<Payment.Infrastructure.Services.AppSvixOptions>(configuration.GetSection(Payment.Infrastructure.Services.AppSvixOptions.SectionName));
+        services.AddScoped<IWebhookService, Payment.Infrastructure.Services.SvixWebhookService>();
+
 
         return services;
     }

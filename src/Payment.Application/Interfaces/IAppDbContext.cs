@@ -10,6 +10,8 @@ public interface IAppDbContext
     DbSet<Bin> Bins { get; }
     DbSet<InstallmentInfo> InstallmentInfos { get; }
     DbSet<InstallmentOption> InstallmentOptions { get; }
+    DbSet<WebhookOutboxMessage> WebhookOutboxMessages { get; }
+    
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

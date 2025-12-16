@@ -19,12 +19,12 @@ public class MerchantPreferenceRoutingStrategy : IRoutingStrategy
     // Design said Priority 20.
     public int Priority => 20;
 
-    public Task<bool> CanHandleAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
+    public Task<bool> CanHandleAsync(string binNumber, decimal amount, string? merchantId, CancellationToken cancellationToken)
     {
         return Task.FromResult(!string.IsNullOrEmpty(merchantId));
     }
 
-    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, string? merchantId, CancellationToken cancellationToken)
+    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string? merchantId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(merchantId) || !Guid.TryParse(merchantId, out var mId))
         {

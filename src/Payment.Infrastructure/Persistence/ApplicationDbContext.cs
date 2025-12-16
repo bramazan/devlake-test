@@ -37,6 +37,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<Bin> Bins => Set<Bin>();
     public DbSet<RoutingRule> RoutingRules => Set<RoutingRule>();
     public DbSet<CommissionRate> CommissionRates => Set<CommissionRate>();
+    public DbSet<Payment.Domain.Entities.WebhookOutboxMessage> WebhookOutboxMessages => Set<Payment.Domain.Entities.WebhookOutboxMessage>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
