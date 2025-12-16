@@ -2,63 +2,120 @@
 
 Bu doküman, kurulan Docker ortamını nasıl test edeceğinizi ve servislere nasıl bağlanacağınızı açıklar.
 
-## 1. Veritabanı Bağlantısı (DataGrip, DBeaver vb.)
+## Servisleri Başlatma
 
-PostgreSQL veritabanına bağlanmak için aşağıdaki bilgileri kullanabilirsiniz:
+```bash
+cd pos/Payment
 
-*   **Host:** `localhost`
-*   **Port:** `5433` (Dikkat: Standart 5432 portu yerine 5433 kullanıyoruz)
-*   **User:** `postgres`
-*   **Password:** `postgres`
-*   **Database:** `paymentdb`
+# Sadece altyapı servislerini başlat
+docker compose up -d postgres redis rabbitmq
 
-**DataGrip Kurulum Adımları:**
-1.  DataGrip'i açın ve sol üstteki `+` butonuna tıklayın.
-2.  `Data Source` -> `PostgreSQL` seçeneğini seçin.
-3.  **Host** kısmına `localhost` yazın.
-4.  **Port** kısmını `5433` olarak değiştirin.
-5.  **User** ve **Password** alanlarına `postgres` yazın.
-6.  **Database** alanına `paymentdb` yazın.
-7.  `Test Connection` butonuna tıklayarak bağlantıyı doğrulayın.
-8.  Bağlantı başarılıysa `OK` diyerek kaydedin.
+# API'yi lokal çalıştır (debug için)
+cd src/Payment.Api
+dotnet run --launch-profile http
+```
 
-## 2. RabbitMQ Yönetim Paneli
+## 1. Health Check Endpoint'leri
 
-RabbitMQ yönetim paneline tarayıcınızdan erişebilirsiniz:
+API çalışırken tüm bağlantıları tek seferde kontrol edebilirsiniz:
 
-*   **URL:** [http://localhost:15672](http://localhost:15672)
-*   **Kullanıcı Adı:** `guest`
-*   **Şifre:** `guest`
+```bash
+# Tüm servislerin detaylı durumu
+curl http://localhost:5238/health | jq .
 
-Buradan kuyrukları (queues), bağlantıları (connections) ve kanalları (channels) izleyebilirsiniz.
+# Sadece ready check
+curl http://localhost:5238/health/ready
+
+# Sadece liveness check
+curl http://localhost:5238/health/live
+```
+
+**Örnek Çıktı:**
+```json
+{
+  "status": "Healthy",
+  "entries": {
+    "postgresql": { "status": "Healthy", "tags": ["ready", "db"] },
+    "redis": { "status": "Healthy", "tags": ["ready", "redis"] },
+    "rabbitmq": { "status": "Healthy", "tags": ["ready", "messaging"] }
+  }
+}
+```
+
+## 2. Veritabanı Bağlantısı (DataGrip, DBeaver vb.)
+
+| Alan | Değer |
+|------|-------|
+| Host | `localhost` |
+| Port | `5433` |
+| User | `postgres` |
+| Password | `postgres` |
+| Database | `paymentdb` |
+
+**Terminal Test:**
+```bash
+docker exec payment-postgres psql -U postgres -d paymentdb -c "SELECT 1 as ping;"
+```
 
 ## 3. Redis Testi
 
-Redis'in çalışıp çalışmadığını test etmek için terminalden veya bir Redis istemcisi (RedisInsight vb.) ile bağlanabilirsiniz.
+| Alan | Değer |
+|------|-------|
+| Host | `localhost` |
+| Port | `6379` |
 
-**Terminal ile Test (Docker içinden):**
-Terminalde şu komutu çalıştırın:
+**Terminal Test:**
 ```bash
-docker exec -it payment-redis redis-cli ping
+docker exec payment-redis redis-cli PING
+# PONG
+
+# Yazma/Okuma testi
+docker exec payment-redis redis-cli SET test "hello" && \
+docker exec payment-redis redis-cli GET test && \
+docker exec payment-redis redis-cli DEL test
 ```
-Eğer her şey yolundaysa `PONG` cevabını almalısınız.
 
-**Redis GUI (RedisInsight vb.) Bağlantı Bilgileri:**
-*   **Host:** `localhost`
-*   **Port:** `6379`
+## 4. RabbitMQ
 
-## 4. API Testi
+| Alan | Değer |
+|------|-------|
+| Management UI | http://localhost:15672 |
+| User | `guest` |
+| Password | `guest` |
+| AMQP Port | `5672` |
 
-API'nin çalışıp çalışmadığını kontrol etmek için tarayıcınızdan Scalar API Reference arayüzüne gidebilirsiniz:
+**Terminal Test:**
+```bash
+docker exec payment-rabbitmq rabbitmq-diagnostics -q ping
+# Ping succeeded
+```
 
-*   **Scalar UI:** [http://localhost:8080/scalar/v1](http://localhost:8080/scalar/v1)
-*   **OpenAPI JSON:** [http://localhost:8080/openapi/v1.json](http://localhost:8080/openapi/v1.json)
-*   **Test Endpoint:** [http://localhost:8080/weatherforecast](http://localhost:8080/weatherforecast)
+## 5. API Testi
 
-Not: Şu an için sadece temel altyapı kuruldu, API üzerinde henüz iş mantığı endpointleri bulunmamaktadır.
+| Endpoint | URL |
+|----------|-----|
+| Scalar UI | http://localhost:5238/scalar/v1 |
+| OpenAPI JSON | http://localhost:5238/openapi/v1.json |
+| Health Check | http://localhost:5238/health |
+| Log Test | http://localhost:5238/log-test |
 
-Docker:
+**BIN Lookup Test:**
+```bash
+curl http://localhost:5238/v1/bins/41111111
+```
 
-cd pos/Payment && docker compose down && docker compose build --no-cache api && docker compose up -d
+## Docker Komutları
 
+```bash
+# Tüm servisleri başlat
+docker compose up -d
 
+# Servisleri durdur
+docker compose down
+
+# API'yi yeniden build et
+docker compose build --no-cache api && docker compose up -d api
+
+# Logları izle
+docker compose logs -f api
+```
