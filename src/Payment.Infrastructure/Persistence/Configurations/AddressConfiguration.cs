@@ -21,11 +21,17 @@ public class AddressConfiguration : IEntityTypeConfiguration<Address>
             .IsRequired();
         
         builder.Property(a => a.ContactName).HasMaxLength(200).IsRequired();
-        builder.Property(a => a.City).HasMaxLength(100).IsRequired();
-        builder.Property(a => a.District).HasMaxLength(100);
-        builder.Property(a => a.Country).HasMaxLength(3).HasDefaultValue("TUR").IsRequired();
-        builder.Property(a => a.PostalCode).HasMaxLength(20);
-        builder.Property(a => a.AddressLine).IsRequired();
+        builder.OwnsOne(a => a.Info, info =>
+        {
+            info.Property(p => p.City).HasMaxLength(100).IsRequired().HasColumnName("city");
+            info.Property(p => p.District).HasMaxLength(100).HasColumnName("district");
+            info.Property(p => p.Country).HasMaxLength(3).HasDefaultValue("TUR").IsRequired().HasColumnName("country");
+            info.Property(p => p.PostalCode).HasMaxLength(20).HasColumnName("postal_code");
+            info.Property(p => p.AddressLine).IsRequired().HasColumnName("address_line");
+        });
+        
+        // Flattened properties replaced by logic above
+        // builder.Property(a => a.City)...
         
         // Audit fields
         builder.Property(a => a.CreatedBy);

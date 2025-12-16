@@ -4,12 +4,17 @@ public record MerchantResponse(
     Guid Id,
     string Name,
     string TaxId,
+    string Mcc,
     string Email,
     string ContactPhone,
+    string City,
+    string? District,
     string Address,
+    bool IsMarketplace,
+    string? Url,
+    string? Settings,
     int Status,
     bool IsActive,
-    string? Settings,
     DateTime CreatedAt,
     DateTime? UpdatedAt
 );

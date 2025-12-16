@@ -9,7 +9,7 @@ using Payment.Domain.Entities;
 using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
-using Payment.Domain.ValueObjects;
+using AddressVO = Payment.Domain.ValueObjects.AddressInfo;
 
 using ContractV1 = Payment.Contract.V1.Payments;
 using DomainModel = Payment.Domain.Models;
@@ -102,13 +102,18 @@ public class PaymentService : IPaymentService
 
             if (request.BillingAddress != null)
             {
+                var addressInfo = new AddressVO(
+                    request.BillingAddress.City ?? "Unknown",
+                    null, // District not in request
+                    request.BillingAddress.Country ?? "TUR",
+                    null, // PostalCode not in request
+                    request.BillingAddress.Address ?? "Unknown"
+                );
+
                 var billingAddress = new Address(
                     AddressType.Billing,
                     request.BillingAddress.ContactName ?? "Unknown",
-                    request.BillingAddress.City ?? "Unknown",
-                    request.BillingAddress.Address ?? "Unknown",
-                    null,
-                    request.BillingAddress.Country ?? "TUR"
+                    addressInfo
                 );
                 transaction.SetBillingAddress(billingAddress);
             }

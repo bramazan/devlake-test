@@ -1,5 +1,6 @@
 using Payment.Domain.Common;
 using Payment.Domain.Enums;
+using Payment.Domain.ValueObjects;
 
 namespace Payment.Domain.Entities;
 
@@ -13,11 +14,8 @@ public class Address : BaseEntity
     public AddressType AddressType { get; private set; }
     
     public string ContactName { get; private set; } = string.Empty;
-    public string City { get; private set; } = string.Empty;
-    public string? District { get; private set; }
-    public string Country { get; private set; } = "TUR";
-    public string? PostalCode { get; private set; }
-    public string AddressLine { get; private set; } = string.Empty;
+
+    public AddressInfo Info { get; private set; }
     
     // Audit fields
     public Guid? CreatedBy { get; private set; }
@@ -26,25 +24,19 @@ public class Address : BaseEntity
     // Soft delete
     public bool IsActive { get; private set; } = true;
     
+#pragma warning disable CS8618
     private Address() { } // EF Core için
-    
+#pragma warning restore CS8618
+
     public Address(
         AddressType addressType,
         string contactName,
-        string city,
-        string addressLine,
-        string? district = null,
-        string country = "TUR",
-        string? postalCode = null,
+        AddressInfo info,
         Guid? createdBy = null)
     {
         AddressType = addressType;
         ContactName = contactName;
-        City = city;
-        AddressLine = addressLine;
-        District = district;
-        Country = country;
-        PostalCode = postalCode;
+        Info = info;
         CreatedBy = createdBy;
         IsActive = true;
     }

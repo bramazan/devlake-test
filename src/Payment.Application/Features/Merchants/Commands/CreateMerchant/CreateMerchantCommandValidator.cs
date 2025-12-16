@@ -7,19 +7,39 @@ public class CreateMerchantCommandValidator : AbstractValidator<CreateMerchantCo
     public CreateMerchantCommandValidator()
     {
         RuleFor(x => x.Request.Name)
-            .NotEmpty().WithMessage("Name is required.")
-            .MaximumLength(200).WithMessage("Name must not exceed 200 characters.");
+            .NotEmpty().WithMessage("Name is required")
+            .MaximumLength(250);
 
         RuleFor(x => x.Request.TaxId)
-            .NotEmpty().WithMessage("TaxId is required.")
-            .MaximumLength(20).WithMessage("TaxId must not exceed 20 characters.");
+            .NotEmpty()
+            .Must(IsValidTaxId).WithMessage("Invalid Tax ID (TCKN/VKN check failed)");
+
+        RuleFor(x => x.Request.Mcc)
+            .NotEmpty()
+            .Length(4).WithMessage("MCC must be 4 characters")
+            .Matches("^[0-9]+$").WithMessage("MCC must be numeric");
 
         RuleFor(x => x.Request.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email is required.")
-            .MaximumLength(100).WithMessage("Email must not exceed 100 characters.");
+            .NotEmpty()
+            .EmailAddress()
+            .MaximumLength(100);
+
+        RuleFor(x => x.Request.ContactPhone)
+            .MaximumLength(20);
+
+        RuleFor(x => x.Request.City)
+            .NotEmpty()
+            .MaximumLength(50);
             
-        RuleFor(x => x.Request.Status)
-            .IsInEnum().WithMessage("Invalid status value.");
+        RuleFor(x => x.Request.Address)
+            .MaximumLength(500);
+    }
+
+    private bool IsValidTaxId(string taxId)
+    {
+        if (string.IsNullOrWhiteSpace(taxId)) return false;
+        
+        // Basic length check for now. Algorithmic check (Mod10/checksum) is TODO for production.
+        return taxId.Length == 10 || taxId.Length == 11;
     }
 }

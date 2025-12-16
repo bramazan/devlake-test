@@ -28,34 +28,15 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("AddressLine")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("AddressType")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<Guid?>("BuyerId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("City")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<string>("ContactName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
-
-                    b.Property<string>("Country")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)")
-                        .HasDefaultValue("TUR");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -63,18 +44,10 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("District")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
-
-                    b.Property<string>("PostalCode")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -86,10 +59,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AddressType")
                         .HasDatabaseName("idx_addresses_type");
-
-                    b.HasIndex("BuyerId")
-                        .HasDatabaseName("idx_addresses_buyer_active")
-                        .HasFilter("is_active = true");
 
                     b.ToTable("addresses", (string)null);
                 });
@@ -458,11 +427,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
                     b.Property<string>("ContactPhone")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -479,10 +443,18 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsMarketplace")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Mcc")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("Settings")
                         .HasColumnType("text");
@@ -497,6 +469,10 @@ namespace Payment.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
 
                     b.HasKey("Id");
 
@@ -578,9 +554,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)");
 
-                    b.Property<Guid?>("ParentTransactionId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -621,8 +594,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrderId")
                         .IsUnique();
 
-                    b.HasIndex("ParentTransactionId");
-
                     b.HasIndex("ShippingAddressId");
 
                     b.HasIndex("Status");
@@ -638,12 +609,50 @@ namespace Payment.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Payment.Domain.Entities.Address", b =>
                 {
-                    b.HasOne("Payment.Domain.Entities.Buyer", "Buyer")
-                        .WithMany("SavedAddresses")
-                        .HasForeignKey("BuyerId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                    b.OwnsOne("Payment.Domain.ValueObjects.AddressInfo", "Info", b1 =>
+                        {
+                            b1.Property<Guid>("AddressId")
+                                .HasColumnType("uuid");
 
-                    b.Navigation("Buyer");
+                            b1.Property<string>("AddressLine")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("address_line");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("city");
+
+                            b1.Property<string>("Country")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasDefaultValue("TUR")
+                                .HasColumnName("country");
+
+                            b1.Property<string>("District")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("district");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("postal_code");
+
+                            b1.HasKey("AddressId");
+
+                            b1.ToTable("addresses");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AddressId");
+                        });
+
+                    b.Navigation("Info")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.BasketItem", b =>
@@ -774,6 +783,55 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Merchant", b =>
+                {
+                    b.OwnsOne("Payment.Domain.ValueObjects.AddressInfo", "Address", b1 =>
+                        {
+                            b1.Property<Guid>("MerchantId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("AddressLine")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("address");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("city");
+
+                            b1.Property<string>("Country")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasDefaultValue("TUR")
+                                .HasColumnName("country");
+
+                            b1.Property<string>("District")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("district");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("postal_code");
+
+                            b1.HasKey("MerchantId");
+
+                            b1.ToTable("Merchants");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MerchantId");
+                        });
+
+                    b.Navigation("Address")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Transaction", b =>
                 {
                     b.HasOne("Payment.Domain.Entities.Address", "BillingAddress")
@@ -793,11 +851,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Payment.Domain.Entities.Transaction", "ParentTransaction")
-                        .WithMany("ChildTransactions")
-                        .HasForeignKey("ParentTransactionId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("Payment.Domain.Entities.Address", "ShippingAddress")
                         .WithMany()
                         .HasForeignKey("ShippingAddressId")
@@ -809,14 +862,7 @@ namespace Payment.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Merchant");
 
-                    b.Navigation("ParentTransaction");
-
                     b.Navigation("ShippingAddress");
-                });
-
-            modelBuilder.Entity("Payment.Domain.Entities.Buyer", b =>
-                {
-                    b.Navigation("SavedAddresses");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.InstallmentInfo", b =>
@@ -829,8 +875,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.Navigation("BasketItems");
 
                     b.Navigation("Buyer");
-
-                    b.Navigation("ChildTransactions");
                 });
 #pragma warning restore 612, 618
         }

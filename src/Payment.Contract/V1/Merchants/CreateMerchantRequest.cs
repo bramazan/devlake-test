@@ -5,8 +5,10 @@ public record CreateMerchantRequest(
     string TaxId,
     string Email,
     string ContactPhone,
+    string Mcc,
+    string City,
+    string? District,
     string Address,
-    int Status,
-    bool IsActive,
-    string? Settings
+    bool IsMarketplace,
+    string? Url
 );

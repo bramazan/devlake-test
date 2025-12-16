@@ -13,9 +13,8 @@ public class UpdateMerchantCommandValidator : AbstractValidator<UpdateMerchantCo
             .NotEmpty().WithMessage("Name is required.")
             .MaximumLength(200).WithMessage("Name must not exceed 200 characters.");
 
-        RuleFor(x => x.Request.TaxId)
-            .NotEmpty().WithMessage("TaxId is required.")
-            .MaximumLength(20).WithMessage("TaxId must not exceed 20 characters.");
+        // TaxId is immutable in update
+        // RuleFor(x => x.Request.TaxId) ...
 
         RuleFor(x => x.Request.Email)
             .NotEmpty().WithMessage("Email is required.")
