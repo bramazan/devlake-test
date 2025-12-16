@@ -27,7 +27,6 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<Buyer> Buyers => Set<Buyer>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<BasketItem> BasketItems => Set<BasketItem>();
-    public DbSet<BinInfo> BinInfos => Set<BinInfo>();
     public DbSet<InstallmentInfo> InstallmentInfos => Set<InstallmentInfo>();
     public DbSet<InstallmentOption> InstallmentOptions => Set<InstallmentOption>();
 
@@ -35,6 +34,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<Bank> Banks => Set<Bank>();
     public DbSet<Connector> Connectors => Set<Connector>();
     public DbSet<ConnectorConfiguration> ConnectorConfigurations => Set<ConnectorConfiguration>();
+    public DbSet<Bin> Bins => Set<Bin>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -65,18 +65,6 @@ public class ApplicationDbContext : DbContext, IAppDbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
 
         // Transaction configuration moved to TransactionConfiguration.cs
-
-        modelBuilder.Entity<BinInfo>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.HasIndex(e => e.BinNumber).IsUnique();
-            entity.Property(e => e.BinNumber).HasMaxLength(8).IsRequired();
-            entity.Property(e => e.BankName).HasMaxLength(100).IsRequired();
-            entity.Property(e => e.BankCode).HasMaxLength(20).IsRequired();
-            entity.Property(e => e.CardType).HasConversion<string>().HasMaxLength(20);
-            entity.Property(e => e.CardAssociation).HasConversion<string>().HasMaxLength(20);
-            entity.Property(e => e.CardBrand).HasConversion<string>().HasMaxLength(50);
-        });
 
         modelBuilder.Entity<InstallmentInfo>(entity =>
         {

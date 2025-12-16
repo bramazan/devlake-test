@@ -1,23 +1,24 @@
 using Payment.Domain.Enums;
+using Payment.Domain.ValueObjects;
 
 namespace Payment.Contract.V1.Installments;
 
 public record InstallmentResponse(
     string BinNumber,
     decimal Price,
-    string Currency,
+    string Currency, // ISO currency code
+    string BankName,
+    string BankCode,
     CardType CardType,
     CardAssociation CardAssociation,
     CardBrand CardBrand,
-    string BankName,
-    string BankCode,
     bool Force3ds,
     bool IsCommercial,
-    List<InstallmentOption> InstallmentOptions
+    List<InstallmentOptionResponse> InstallmentOptions
 );
 
-public record InstallmentOption(
+public record InstallmentOptionResponse(
     int InstallmentNumber,
-    decimal InstallmentPrice,
-    decimal TotalPrice
+    decimal InstallmentAmount,
+    decimal TotalAmount
 );

@@ -7,7 +7,7 @@ public interface IAppDbContext
 {
     DbSet<Merchant> Merchants { get; }
     DbSet<Transaction> Transactions { get; }
-    DbSet<BinInfo> BinInfos { get; }
+    DbSet<Bin> Bins { get; }
     DbSet<InstallmentInfo> InstallmentInfos { get; }
     DbSet<InstallmentOption> InstallmentOptions { get; }
     

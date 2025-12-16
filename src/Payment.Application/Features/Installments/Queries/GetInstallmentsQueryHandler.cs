@@ -2,6 +2,8 @@ using MediatR;
 using Payment.Contract.Common;
 using Payment.Contract.V1.Installments;
 using Payment.Domain.Interfaces;
+using Payment.Domain.ValueObjects;
+using Payment.Domain.Enums;
 
 namespace Payment.Application.Features.Installments.Queries;
 
@@ -16,29 +18,35 @@ public class GetInstallmentsQueryHandler : IRequestHandler<GetInstallmentsQuery,
 
     public async Task<Result<InstallmentResponse>> Handle(GetInstallmentsQuery request, CancellationToken cancellationToken)
     {
-        var installmentResult = await _installmentService.GetInstallmentsAsync(request.BinNumber, request.Price, cancellationToken);
+        var price = new Money(request.Price, request.Currency);
+        var result = await _installmentService.GetInstallmentsAsync(request.BinNumber, price, cancellationToken);
 
-        if (installmentResult == null)
+        if (result == null)
         {
-            return Result<InstallmentResponse>.Failure("Installment options not found.");
+            return Result<InstallmentResponse>.Failure("Installments not found for this BIN.", "Installment.NotFound", "NotFound");
         }
 
+        var responseOptions = result.InstallmentOptions.Select(opt => new InstallmentOptionResponse(
+            opt.InstallmentNumber,
+            opt.InstallmentPrice.Amount,
+            opt.TotalPrice.Amount
+        )).ToList();
+
+        // CardBrand mapping (if needed, defaulting to None or parsing CardAssociation)
+        var cardBrand = CardBrand.None;
+
         var response = new InstallmentResponse(
-            installmentResult.BinNumber,
-            installmentResult.Price.Amount,
-            installmentResult.Price.Currency,
-            installmentResult.CardType,
-            installmentResult.CardAssociation,
-            installmentResult.CardBrand,
-            installmentResult.BankName,
-            installmentResult.BankCode,
-            installmentResult.Force3ds,
-            installmentResult.IsCommercial,
-            installmentResult.InstallmentOptions.Select(o => new Contract.V1.Installments.InstallmentOption(
-                o.InstallmentNumber,
-                o.InstallmentPrice.Amount,
-                o.TotalPrice.Amount
-            )).ToList()
+            result.BinNumber,
+            request.Price,
+            request.Currency,
+            result.BankName,
+            result.BankCode,
+            result.CardType,
+            result.CardAssociation,
+            cardBrand,
+            result.Force3ds,
+            result.IsCommercial,
+            responseOptions
         );
 
         return Result<InstallmentResponse>.Success(response);

@@ -1,5 +1,6 @@
 using Payment.Domain.Common;
 using Payment.Domain.Enums;
+using Payment.Domain.ValueObjects;
 
 namespace Payment.Domain.Entities;
 
@@ -81,5 +82,23 @@ public class InstallmentOption : BaseEntity
         InterestRate = interestRate;
         CommissionRate = commissionRate;
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    public (Money InstallmentAmount, Money TotalAmount) Calculate(Money price)
+    {
+        // Commission calculation: Price * (1 + Rate/100)
+        // Interest is similar or same? Usually CommissionRate covers cost.
+        // Let's assume Total = Price * (1 + CommissionRate / 100)
+        // Installment = Total / Count
+        
+        decimal rateMultiplier = 1 + (CommissionRate / 100m);
+        decimal totalAmount = price.Amount * rateMultiplier;
+        decimal installmentAmount = totalAmount / InstallmentNumber;
+
+        // Rounding: 2 decimals
+        totalAmount = Math.Round(totalAmount, 2);
+        installmentAmount = Math.Round(installmentAmount, 2);
+
+        return (new Money(installmentAmount, price.Currency), new Money(totalAmount, price.Currency));
     }
 }

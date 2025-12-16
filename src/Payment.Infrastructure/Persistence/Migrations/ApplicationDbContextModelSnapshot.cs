@@ -140,6 +140,52 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.ToTable("basket_items", (string)null);
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Bin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BankCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("BinCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("CardBrand")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CardType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsCommercial")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTurkish")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BinCode")
+                        .IsUnique();
+
+                    b.ToTable("Bins", (string)null);
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.BinInfo", b =>
                 {
                     b.Property<Guid>("Id")
