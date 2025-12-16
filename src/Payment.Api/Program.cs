@@ -52,6 +52,8 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddLoggingServices(builder.Configuration);
 
+    var rabbitConnectionString = $"amqp://{builder.Configuration["RabbitMQ:UserName"]}:{builder.Configuration["RabbitMQ:Password"]}@{builder.Configuration["RabbitMQ:HostName"]}:{builder.Configuration["RabbitMQ:Port"]}";
+    
     builder.Services.AddHealthChecks()
         .AddNpgSql(
             connectionString: builder.Configuration.GetConnectionString("DefaultConnection")!,
@@ -60,7 +62,11 @@ try
         .AddRedis(
             redisConnectionString: builder.Configuration.GetConnectionString("Redis")!,
             name: "redis",
-            tags: new[] { "ready", "redis" });
+            tags: new[] { "ready", "redis" })
+        .AddRabbitMQ(
+            sp => new RabbitMQ.Client.ConnectionFactory { Uri = new Uri(rabbitConnectionString) }.CreateConnectionAsync().GetAwaiter().GetResult(),
+            name: "rabbitmq",
+            tags: new[] { "ready", "messaging" });
 
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();

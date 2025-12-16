@@ -22,6 +22,19 @@ public class ApplicationDbContext : DbContext, IAppDbContext
         _domainEventDispatcher = domainEventDispatcher;
     }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        // Apply snake_case naming convention for all tables and columns
+        // This is called after DI configuration, so we use ConfigureConventions
+        base.OnConfiguring(optionsBuilder);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Snake case naming is applied via UseSnakeCaseNamingConvention() in DI/DesignTimeFactory
+        base.ConfigureConventions(configurationBuilder);
+    }
+
     public DbSet<Merchant> Merchants => Set<Merchant>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<Buyer> Buyers => Set<Buyer>();
@@ -132,19 +145,19 @@ public class ApplicationDbContext : DbContext, IAppDbContext
             // Configure SecretValue as owned type
             entity.OwnsOne(e => e.ClientId, secret =>
             {
-                secret.Property(s => s.Value).HasColumnName("ClientId").IsRequired(false);
+                secret.Property(s => s.Value).IsRequired(false);
             });
             entity.OwnsOne(e => e.ClientSecret, secret =>
             {
-                secret.Property(s => s.Value).HasColumnName("ClientSecret").IsRequired(false);
+                secret.Property(s => s.Value).IsRequired(false);
             });
             entity.OwnsOne(e => e.ApiKey, secret =>
             {
-                secret.Property(s => s.Value).HasColumnName("ApiKey").IsRequired(false);
+                secret.Property(s => s.Value).IsRequired(false);
             });
             entity.OwnsOne(e => e.StoreKey, secret =>
             {
-                secret.Property(s => s.Value).HasColumnName("StoreKey").IsRequired(false);
+                secret.Property(s => s.Value).IsRequired(false);
             });
 
             entity.HasOne(e => e.Connector)

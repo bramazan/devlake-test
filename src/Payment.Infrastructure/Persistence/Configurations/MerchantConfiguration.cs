@@ -35,25 +35,20 @@ public class MerchantConfiguration : IEntityTypeConfiguration<Merchant>
         builder.OwnsOne(x => x.Address, a =>
         {
             a.Property(p => p.City)
-                .HasColumnName("city")
                 .IsRequired()
                 .HasMaxLength(50);
 
             a.Property(p => p.District)
-                .HasColumnName("district")
                 .HasMaxLength(100);
 
             a.Property(p => p.AddressLine)
-                .HasColumnName("address") // Mapped to 'address' column as per DB design
                 .HasMaxLength(500);
 
             a.Property(p => p.Country)
-                .HasColumnName("country")
                 .HasDefaultValue("TUR")
                 .HasMaxLength(3);
 
             a.Property(p => p.PostalCode)
-                .HasColumnName("postal_code")
                 .HasMaxLength(10);
         });
 

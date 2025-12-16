@@ -8,7 +8,6 @@ public class BasketItemConfiguration : IEntityTypeConfiguration<BasketItem>
 {
     public void Configure(EntityTypeBuilder<BasketItem> builder)
     {
-        builder.ToTable("basket_items");
         
         builder.HasKey(i => i.Id);
         

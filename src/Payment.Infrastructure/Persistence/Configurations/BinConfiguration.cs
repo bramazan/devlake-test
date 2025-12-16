@@ -8,7 +8,6 @@ public class BinConfiguration : IEntityTypeConfiguration<Bin>
 {
     public void Configure(EntityTypeBuilder<Bin> builder)
     {
-        builder.ToTable("Bins");
 
         builder.HasKey(e => e.Id);
 

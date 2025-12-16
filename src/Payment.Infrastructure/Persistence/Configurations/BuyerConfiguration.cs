@@ -8,7 +8,6 @@ public class BuyerConfiguration : IEntityTypeConfiguration<Buyer>
 {
     public void Configure(EntityTypeBuilder<Buyer> builder)
     {
-        builder.ToTable("buyers");
         
         builder.HasKey(b => b.Id);
         
