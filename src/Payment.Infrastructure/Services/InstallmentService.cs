@@ -25,48 +25,77 @@ public class InstallmentService : IInstallmentService
             return null;
 
         var binPrefix = binNumber.Substring(0, 6);
-        var cacheKey = $"installments:{binPrefix}:{price.Currency}";
+        var cacheKey = $"installments:info:{binPrefix}";
+
+        InstallmentCacheModel? cacheModel = null;
 
         // 1. Cache Check
         var cached = await _cache.GetStringAsync(cacheKey, cancellationToken);
         if (!string.IsNullOrEmpty(cached))
         {
-             // We need to re-calculate amounts based on price?
-             // Or cache the definition and calculate now?
-             // If we cache "InstallmentInfo", we can calculate.
-             // If we cache "QueryResult" for this price, it's inefficient (price varies).
-             // Strategy: Cache InstallmentInfo (definition).
-             // But existing interface returns QueryResult (which includes calculated amounts).
-             // So I should Cache the EF Entity (InstallmentInfo) or similar DTO.
-             
-             // Let's first try DB directly for simplicity, or cache only the Info.
+            cacheModel = JsonSerializer.Deserialize<InstallmentCacheModel>(cached);
         }
 
-        // 2. DB Query
-        var installmentInfo = await _context.InstallmentInfos
-            .Include(i => i.InstallmentOptions)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.BinPrefix == binPrefix && x.IsActive, cancellationToken);
+        // 2. DB Query (if not in cache)
+        if (cacheModel == null)
+        {
+            var installmentInfo = await _context.InstallmentInfos
+                .Include(i => i.InstallmentOptions)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.BinPrefix == binPrefix && x.IsActive, cancellationToken);
 
-        if (installmentInfo == null)
-            return null;
+            if (installmentInfo == null)
+                return null;
+
+            // Map to CacheModel
+            cacheModel = new InstallmentCacheModel
+            {
+                BinPrefix = installmentInfo.BinPrefix,
+                BankCode = installmentInfo.BankCode,
+                BankName = installmentInfo.BankName,
+                CardType = installmentInfo.CardType,
+                CardAssociation = installmentInfo.CardAssociation,
+                Force3ds = installmentInfo.Force3ds,
+                IsCommercial = installmentInfo.IsCommercial,
+                Options = installmentInfo.InstallmentOptions.Select(o => new InstallmentOptionDto
+                {
+                    InstallmentNumber = o.InstallmentNumber,
+                    InterestRate = o.InterestRate,
+                    CommissionRate = o.CommissionRate
+                }).ToList()
+            };
+
+            // Set Cache (24 hours)
+            var cacheOptions = new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(24)
+            };
+            await _cache.SetStringAsync(cacheKey, JsonSerializer.Serialize(cacheModel), cacheOptions, cancellationToken);
+        }
+
+        if (cacheModel == null) return null;
 
         // 3. Calculation
         var optionsResult = new List<InstallmentOptionResult>();
         
-        // Always add Single Shot (1 taksit) if not present? 
-        // Or strictly follow options.
-        // Usually 1 installment is always valid (Commission 0).
-        // Let's assume options list covers it, or default.
-        
-        foreach (var opt in installmentInfo.InstallmentOptions.OrderBy(o => o.InstallmentNumber))
+        foreach (var opt in cacheModel.Options.OrderBy(o => o.InstallmentNumber))
         {
-            var calculated = opt.Calculate(price);
+            // Replicating Logic from InstallmentOption.Calculate
+            // We can't use the Entity method directly on DTO.
+            
+            decimal rateMultiplier = 1 + (opt.CommissionRate / 100m);
+            decimal totalAmount = price.Amount * rateMultiplier;
+            decimal installmentAmount = totalAmount / opt.InstallmentNumber;
+
+            // Rounding
+            totalAmount = Math.Round(totalAmount, 2);
+            installmentAmount = Math.Round(installmentAmount, 2);
+
             optionsResult.Add(new InstallmentOptionResult
             {
                 InstallmentNumber = opt.InstallmentNumber,
-                InstallmentPrice = calculated.InstallmentAmount,
-                TotalPrice = calculated.TotalAmount
+                InstallmentPrice = new Money(installmentAmount, price.Currency),
+                TotalPrice = new Money(totalAmount, price.Currency)
             });
         }
 
@@ -74,16 +103,34 @@ public class InstallmentService : IInstallmentService
         {
             BinNumber = binNumber,
             Price = price,
-            CardType = installmentInfo.CardType,
-            CardAssociation = installmentInfo.CardAssociation,
-            // CardBrand in Info not present? "CardAssociation" maps to it.
-            BankCode = installmentInfo.BankCode,
-            BankName = installmentInfo.BankName,
-            Force3ds = installmentInfo.Force3ds,
-            IsCommercial = installmentInfo.IsCommercial,
+            CardType = cacheModel.CardType,
+            CardAssociation = cacheModel.CardAssociation,
+            BankCode = cacheModel.BankCode,
+            BankName = cacheModel.BankName,
+            Force3ds = cacheModel.Force3ds,
+            IsCommercial = cacheModel.IsCommercial,
             InstallmentOptions = optionsResult
         };
 
         return result;
+    }
+
+    private class InstallmentCacheModel
+    {
+        public string BinPrefix { get; set; } = string.Empty;
+        public string BankCode { get; set; } = string.Empty;
+        public string BankName { get; set; } = string.Empty;
+        public Payment.Domain.Enums.CardType CardType { get; set; }
+        public Payment.Domain.Enums.CardAssociation CardAssociation { get; set; }
+        public bool Force3ds { get; set; }
+        public bool IsCommercial { get; set; }
+        public List<InstallmentOptionDto> Options { get; set; } = new();
+    }
+
+    private class InstallmentOptionDto
+    {
+        public int InstallmentNumber { get; set; }
+        public decimal InterestRate { get; set; }
+        public decimal CommissionRate { get; set; }
     }
 }

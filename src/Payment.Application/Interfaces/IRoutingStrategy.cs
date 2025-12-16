@@ -1,0 +1,15 @@
+using Payment.Contract.Common;
+
+namespace Payment.Application.Interfaces;
+
+public interface IRoutingStrategy
+{
+    // Higher number = Higher priority
+    int Priority { get; }
+    
+    // Checks if strategy applies
+    Task<bool> CanHandleAsync(string binNumber, CancellationToken cancellationToken);
+
+    // Returns ConnectorCode or null/failure
+    Task<Result<string>> ExecuteAsync(string binNumber, CancellationToken cancellationToken);
+}

@@ -97,6 +97,11 @@ try
         return ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")!);
     });
 
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = builder.Configuration.GetConnectionString("Redis");
+    });
+
     builder.Services.AddControllers();
 
     builder.Services.AddOpenApi();

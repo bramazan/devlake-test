@@ -28,6 +28,10 @@ public static class DependencyInjection
         // Services
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
+        
+        // Routing
+        services.AddScoped<IPaymentRouter, Payment.Infrastructure.Routing.PaymentRouter>();
+        services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.BinRoutingStrategy>();
         services.AddScoped<IConnectorRouter, ConnectorRouter>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -40,6 +44,9 @@ public static class DependencyInjection
         // Logging Configuration Options
         services.Configure<LoggingOptions>(configuration.GetSection(LoggingOptions.SectionName));
         services.Configure<ServiceOptions>(configuration.GetSection(ServiceOptions.SectionName));
+
+        // Background Jobs
+        services.AddHostedService<Payment.Infrastructure.BackgroundJobs.BinSyncWorker>();
 
         return services;
     }

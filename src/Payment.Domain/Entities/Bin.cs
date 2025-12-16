@@ -29,4 +29,16 @@ public class Bin : BaseEntity, IAggregateRoot
         IsCommercial = isCommercial;
         IsTurkish = isTurkish;
     }
+
+    public void Update(string bankCode, string cardBrand, string cardType, bool isCommercial, bool isTurkish)
+    {
+        if (string.IsNullOrWhiteSpace(bankCode))
+            throw new ArgumentException("Bank code is required.", nameof(bankCode));
+
+        BankCode = bankCode;
+        CardBrand = cardBrand;
+        CardType = cardType;
+        IsCommercial = isCommercial;
+        IsTurkish = isTurkish;
+    }
 }
