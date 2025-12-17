@@ -66,4 +66,17 @@ public class ConnectorRouter : IConnectorRouter
         // TODO: Implement IRefundConnector for each bank connector
         return null;
     }
+
+    public IPreAuthConnector GetPreAuthConnector(ConnectorConfiguration config)
+    {
+        var paymentConnector = GetConnector(config);
+        
+        if (paymentConnector is not IPreAuthConnector preAuthConnector)
+        {
+            throw new InvalidOperationException(
+                $"Connector {config.Connector?.Type.ToString() ?? "Unknown"} does not support Pre-Auth operations");
+        }
+        
+        return preAuthConnector;
+    }
 }

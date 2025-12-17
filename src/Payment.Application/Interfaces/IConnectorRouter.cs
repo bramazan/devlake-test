@@ -8,4 +8,5 @@ public interface IConnectorRouter
     IPaymentConnector GetConnector(ConnectorConfiguration config);
     IVoidConnector? GetVoidConnector(ConnectorConfiguration config);
     IRefundConnector? GetRefundConnector(ConnectorConfiguration config);
+    IPreAuthConnector GetPreAuthConnector(ConnectorConfiguration config);
 }

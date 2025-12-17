@@ -26,7 +26,9 @@ public class IdempotencyMiddlewareTests
         _mockRedis.Setup(r => r.GetDatabase(It.IsAny<int>(), It.IsAny<object>()))
             .Returns(_mockDatabase.Object);
         
+        // Use a memory stream that supports seeking for the response body
         _httpContext.Response.Body = new MemoryStream();
+        _httpContext.Response.Body.Position = 0;
     }
 
     [Fact]
@@ -76,19 +78,30 @@ public class IdempotencyMiddlewareTests
         _mockDatabase.Setup(x => x.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
             .ReturnsAsync(RedisValue.Null);
             
+        // First call: SET with NX (When.NotExists) should succeed
         _mockDatabase.Setup(x => x.StringSetAsync(
                 It.IsAny<RedisKey>(), 
-                It.IsAny<RedisValue>(), 
+                It.Is<RedisValue>(v => v.ToString().Contains("PROCESSING")), 
                 It.IsAny<TimeSpan?>(), 
                 It.IsAny<bool>(), 
-                It.IsAny<When>(), 
+                When.NotExists, 
+                It.IsAny<CommandFlags>()))
+            .ReturnsAsync(true);
+            
+        // Second call: SET with Always should succeed
+       _mockDatabase.Setup(x => x.StringSetAsync(
+                It.IsAny<RedisKey>(), 
+                It.Is<RedisValue>(v => v.ToString().Contains("COMPLETED")), 
+                It.IsAny<TimeSpan?>(), 
+                It.IsAny<bool>(), 
+                When.Always, 
                 It.IsAny<CommandFlags>()))
             .ReturnsAsync(true);
 
         RequestDelegate next = async (ctx) =>
         {
-             await ctx.Response.WriteAsync("{\"id\":1}");
              ctx.Response.StatusCode = 200;
+             await ctx.Response.WriteAsync("{\"id\":1}");
         };
         
         var middleware = new IdempotencyMiddleware(next, _mockRedis.Object, _mockLogger.Object);

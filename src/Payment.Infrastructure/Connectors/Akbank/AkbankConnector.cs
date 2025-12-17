@@ -9,7 +9,7 @@ using Payment.Infrastructure.Connectors.Akbank.Models;
 
 namespace Payment.Infrastructure.Connectors.Akbank;
 
-public class AkbankConnector : PaymentConnectorBase, IPaymentConnector
+public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
 {
     private readonly HttpClient _httpClient;
     private readonly AkbankTransformer _transformer;
@@ -87,6 +87,79 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for Akbank yet.");
     }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        // Akbank POSNET capture request (key-value pairs)
+        var formData = new Dictionary<string, string>
+        {
+            ["mid"] = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty,
+            ["tid"] = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty,
+            ["orderId"] = routerData.Request.ProviderTransactionId,
+            ["amount"] = routerData.Request.Amount.ToString("F2"),
+            ["currency"] = routerData.Request.Currency,
+            ["tranType"] = "postauth"
+        };
+
+        var content = new FormUrlEncodedContent(formData);
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        // Parse response (Akbank returns key-value pairs or JSON)
+        var captureResponse = ParseAkbankCaptureResponse(responseContent, routerData.Request.Amount);
+        
+        routerData.Response = captureResponse;
+        return routerData;
+    }
+
+    private CaptureResponse ParseAkbankCaptureResponse(string responseContent, decimal requestedAmount)
+    {
+        // Simple parsing for Akbank response (assuming JSON format)
+        if (responseContent.Contains("\"approved\":\"1\"") || responseContent.Contains("\"respCode\":\"00\""))
+        {
+            // Extract hostLogKey from response
+            var hostLogKey = ExtractValue(responseContent, "hostLogKey");
+            
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = hostLogKey ?? "UNKNOWN",
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        var errorCode = ExtractValue(responseContent, "respCode") ?? "99";
+        var errorMessage = ExtractValue(responseContent, "respText") ?? "Capture failed";
+
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = MapAkbankErrorCode(errorCode),
+                Message = errorMessage,
+                ConnectorCode = errorCode,
+                ConnectorMessage = errorMessage
+            }
+        };
+    }
+
+    private string? ExtractValue(string content, string key)
+    {
+        var pattern = $"\"{key}\":\"([^\"]+)\"";
+        var match = System.Text.RegularExpressions.Regex.Match(content, pattern);
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private string MapAkbankErrorCode(string respCode) => respCode switch
+    {
+        "00" => "SUCCESS",
+        "51" => "INSUFFICIENT_FUNDS",
+        "99" => "SYSTEM_ERROR",
+        _ => "UNKNOWN_ERROR"
+    };
 
     private string SerializeToXml<T>(T obj)
     {

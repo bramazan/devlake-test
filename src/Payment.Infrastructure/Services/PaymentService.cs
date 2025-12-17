@@ -974,60 +974,86 @@ public class PaymentService : IPaymentService
                     ErrorCategories.SystemError);
             }
 
-        // TODO: IPreAuthConnector interface needs to be created to support capture operations
-        // For now, returning mock success for build to succeed
-        // See technical design: section 4.4.1 IPreAuthConnector Interface Enhancement
-        //
-        // 5. Get Pre-Auth Connector (for capture) - PLACEHOLDER
-        // var preAuthConnector = _connectorRouter.GetPreAuthConnector(connectorConfig);
-        // if (preAuthConnector == null)
-        // {
-        //     _logger.LogWarning(
-        //         "Capture connector not available: TransactionId={TransactionId}, Connector={Connector}",
-        //         transactionId,
-        //         connectorConfig.Connector?.Type);
-        //
-        //     return Result<ContractV1.CaptureTransactionResponse>.Failure(
-        //         ErrorCodes.SystemError,
-        //         $"Capture operation not supported for connector {connectorConfig.Connector?.Type}",
-        //         ErrorCategories.ConnectorError);
-        // }
 
-        // 6. Prepare Router Data for Capture - PLACEHOLDER
-        // var captureRequest = new DomainModel.CaptureRequest
-        // {
-        //     ProviderTransactionId = transactionId.ToString(),
-        //     Amount = captureAmount,
-        //     Currency = captureCurrency,
-        //     Reason = reason
-        // };
-        //
-        // var routerData = PaymentRouterData<DomainModel.CaptureRequest, DomainModel.CaptureResponse>.Create(
-        //     flowId: Guid.NewGuid().ToString(),
-        //     merchantId: transaction.MerchantId.ToString(),
-        //     config: connectorConfig,
-        //     request: captureRequest,
-        //     authType: new ConnectorAuthType.NoAuth()
-        // );
+            // 5. Get Pre-Auth Connector
+            IPreAuthConnector preAuthConnector;
+            try
+            {
+                preAuthConnector = _connectorRouter.GetPreAuthConnector(connectorConfig);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(
+                    "Capture connector not available: TransactionId={TransactionId}, Connector={Connector}, Error={Error}",
+                    transactionId,
+                    connectorConfig.Connector?.Type,
+                    ex.Message);
 
-        // 7. Call Bank API for Capture - PLACEHOLDER
-        _logger.LogInformation(
-            "Calling capture connector: TransactionId={TransactionId}, Amount={Amount}, Connector={Connector}",
-            transactionId,
-            captureAmount,
-            connectorConfig.Connector?.Type);
+                return Result<ContractV1.CaptureTransactionResponse>.Failure(
+                    ErrorCodes.SystemError,
+                    $"Capture operation not supported for connector {connectorConfig.Connector?.Type}",
+                    ErrorCategories.ConnectorError);
+            }
 
-        // var captureResult = await preAuthConnector.ProcessCaptureAsync(routerData, ct);
+            // 6. Prepare Router Data for Capture
+            var captureRequest = new DomainModel.CaptureRequest
+            {
+                // Use ProviderTransactionId if available, fallback to OrderId for backward compatibility
+                ProviderTransactionId = transaction.ProviderTransactionId ?? transaction.OrderId,
+                Amount = captureAmount,
+                Currency = captureCurrency,
+                Reason = reason
+            };
 
-        // 8. Update Transaction based on Bank Response - SIMULATED SUCCESS for MVP
-        // IMPORTANT: In production, this should check actual bank response
-        // For now, we simulate success to complete domain logic implementation
-        
-        // Mark capture as completed (Domain Event will be dispatched)
-        transaction.MarkCaptureCompleted(capture.Id, captureAmount, $"SIMULATED_{Guid.NewGuid()}");
+            var routerData = PaymentRouterData<DomainModel.CaptureRequest, DomainModel.CaptureResponse>.Create(
+                flowId: Guid.NewGuid().ToString(),
+                merchantId: transaction.MerchantId.ToString(),
+                config: connectorConfig,
+                request: captureRequest,
+                authType: new ConnectorAuthType.NoAuth()
+            );
+
+            // 7. Call Bank API for Capture
+            _logger.LogInformation(
+                "Calling capture connector: TransactionId={TransactionId}, Amount={Amount}, Connector={Connector}",
+                transactionId,
+                captureAmount,
+                connectorConfig.Connector?.Type);
+
+            var captureResult = await preAuthConnector.ProcessCaptureAsync(routerData, ct);
+
+            // 8. Update Transaction based on Bank Response
+            if (captureResult.Response == null || !captureResult.Response.Success)
+            {
+                var errorCode = captureResult.Response?.Error?.Code ?? "CAPTURE_FAILED";
+                var errorMessage = captureResult.Response?.Error?.Message ?? "Bank capture operation failed";
+
+                // Mark capture as failed
+                transaction.MarkCaptureFailed(capture.Id, errorCode, errorMessage);
+
+                _transactionRepository.Update(transaction);
+                await _dbContext.SaveChangesAsync(ct);
+
+                _logger.LogError(
+                    "Bank capture failed: TransactionId={TransactionId}, BankError={Error}",
+                    transactionId,
+                    errorMessage);
+
+                return Result<ContractV1.CaptureTransactionResponse>.Failure(
+                    errorCode,
+                    $"Capture operation failed: {errorMessage}",
+                    ErrorCategories.ConnectorError);
+            }
+
+            // 9. Mark capture as completed (Domain Event will be dispatched)
+            transaction.MarkCaptureCompleted(
+                capture.Id, 
+                captureAmount, 
+                captureResult.Response.ConnectorCaptureId ?? "UNKNOWN");
 
             _transactionRepository.Update(transaction);
             await _dbContext.SaveChangesAsync(ct);
+
 
             _logger.LogInformation(
                 "Capture completed successfully: TransactionId={TransactionId}, CaptureId={CaptureId}, Amount={Amount}, Status={Status}",

@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Xunit;
@@ -16,17 +17,31 @@ public class HealthCheckTests : IClassFixture<WebApplicationFactory<Program>>
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
+            builder.ConfigureAppConfiguration((context, config) =>
+            {
+                // Override configuration to use in-memory/test values
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=test;Username=test;Password=test",
+                    ["ConnectionStrings:Redis"] = "localhost:6379",
+                    ["RabbitMQ:HostName"] = "localhost",
+                    ["RabbitMQ:Port"] = "5672",
+                    ["RabbitMQ:UserName"] = "guest",
+                    ["RabbitMQ:Password"] = "guest"
+                }!);
+            });
+            
             builder.ConfigureTestServices(services =>
             {
-                services.Configure<HealthCheckServiceOptions>(options =>
+                // Replace health checks with dummy checks that always succeed
+                var healthCheckDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(HealthCheckService));
+                if (healthCheckDescriptor != null)
                 {
-                    options.Registrations.Clear();
-                    options.Registrations.Add(new HealthCheckRegistration(
-                        "dummy",
-                        new HealthyCheck(),
-                        failureStatus: null,
-                        tags: new[] { "ready", "db", "redis" }));
-                });
+                    services.Remove(healthCheckDescriptor);
+                }
+
+                services.AddHealthChecks()
+                    .AddCheck("dummy", new HealthyCheck(), tags: new[] { "ready", "db", "redis" });
             });
         });
     }

@@ -1,0 +1,247 @@
+Build started 12/17/2025 10:25:08 PM.
+     1>Project "/Users/burak/Documents/projects/personal/payment/pos/Payment/Payment.sln" on node 1 (VSTest target(s)).
+     1>ValidateSolutionConfiguration:
+         Building solution configuration "Debug|Any CPU".
+Test run for /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Application.Tests/bin/Debug/net10.0/Payment.Application.Tests.dll (.NETCoreApp,Version=v10.0)
+Test run for /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/bin/Debug/net10.0/Payment.Api.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.1 (arm64)
+VSTest version 18.0.1 (arm64)
+
+
+Starting test execution, please wait...
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.4.5+1caef2f33e (64-bit .NET 10.0.0)
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.0)
+[xUnit.net 00:00:00.04]   Discovering: Payment.Application.Tests
+[xUnit.net 00:00:00.06]   Discovered:  Payment.Application.Tests
+[xUnit.net 00:00:00.07]   Starting:    Payment.Application.Tests
+  Passed Payment.Application.Tests.UnitTest1.Test1 [3 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithInvalidCurrencyLength_ShouldHaveValidationError [36 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithCurrencyTooLong_ShouldHaveValidationError [< 1 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithZeroAmount_ShouldHaveValidationError [< 1 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithEmptyTransactionId_ShouldHaveValidationError [< 1 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithReasonExceedingMaxLength_ShouldHaveValidationError [< 1 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithValidReason_MaxLength_ShouldNotHaveValidationErrors [< 1 ms]
+22:25:10.183-I Configured endpoint PaymentSagaState, Saga: Payment.Infrastructure.Saga.PaymentSagaState, State Machine: Payment.Infrastructure.Saga.PaymentSaga
+22:25:10.221-D Starting bus instances: IBus
+22:25:10.223-D Starting bus: loopback://localhost/
+22:25:10.241-D Endpoint Ready: loopback://localhost/PaymentSagaState
+22:25:10.241-D Endpoint Ready: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwxuabdxd5ex6d9
+22:25:10.242-I Bus started: loopback://localhost/
+22:25:10.249-D Create send transport: loopback://localhost/urn:message:Payment.Contract.Events:ThreeDInitiatedEvent
+22:25:10.275-D SEND loopback://localhost/urn:message:Payment.Contract.Events:ThreeDInitiatedEvent 53950000-fe7a-5aca-ab76-08de3da1fe87 Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.293-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:e4cc65bb-0131-4f34-88c7-7d71533e4cee Created Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.297-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:e4cc65bb-0131-4f34-88c7-7d71533e4cee Added Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.311-D Create send transport: loopback://localhost/PaymentSagaState
+22:25:10.316-D SEND loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-c15c-08de3da1fe90 Payment.Contract.Events.ThreeDTimeoutEvent
+22:25:10.319-D RECEIVE loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-ab76-08de3da1fe87 Payment.Contract.Events.ThreeDInitiatedEvent Payment.Infrastructure.Saga.PaymentSagaState(00:00:00.0318487)
+22:25:10.324-D Stopping bus instances: IBus
+22:25:10.325-D Stopping bus: loopback://localhost/
+22:25:10.326-D Endpoint Stopping: loopback://localhost/PaymentSagaState
+22:25:10.326-D Consumer Stopping: loopback://localhost/PaymentSagaState (Stop Receive Transport)
+22:25:10.328-D Endpoint Completed: loopback://localhost/PaymentSagaState
+22:25:10.330-D Consumer Completed: loopback://localhost/PaymentSagaState: 1 received, 1 concurrent
+22:25:10.331-D Endpoint Stopping: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwxuabdxd5ex6d9
+22:25:10.331-D Consumer Stopping: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwxuabdxd5ex6d9 (Stop Receive Transport)
+22:25:10.331-D Endpoint Completed: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwxuabdxd5ex6d9
+22:25:10.331-D Consumer Completed: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwxuabdxd5ex6d9: 0 received, 0 concurrent
+22:25:10.335-I Bus stopped: loopback://localhost/
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithNegativeAmount_ShouldHaveValidationError [< 1 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithValidCommand_ShouldNotHaveValidationErrors [< 1 ms]
+  Passed Payment.Application.Tests.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommandValidatorTests.Validate_WithNullAmount_ShouldNotHaveValidationErrors [< 1 ms]
+  Passed Payment.Application.Tests.Features.Webhooks.WebhookDomainEventHandlerTests.Handle_PaymentRefundedEvent_CreatesOutboxMessage [90 ms]
+  Passed Payment.Application.Tests.Features.Webhooks.WebhookDomainEventHandlerTests.Handle_AllEvents_SetsCorrectOccurredOn [2 ms]
+  Passed Payment.Application.Tests.Features.Webhooks.WebhookDomainEventHandlerTests.Handle_PaymentFailedEvent_CreatesOutboxMessage [1 ms]
+  Passed Payment.Application.Tests.Features.Webhooks.WebhookDomainEventHandlerTests.Handle_MultipleEvents_CreatesMultipleMessages [2 ms]
+  Passed Payment.Application.Tests.Features.Webhooks.WebhookDomainEventHandlerTests.Handle_PaymentCompletedEvent_CreatesOutboxMessage [< 1 ms]
+  Passed Payment.Application.Tests.Features.Webhooks.WebhookDomainEventHandlerTests.Handle_PaymentCreatedEvent_CreatesOutboxMessage [< 1 ms]
+  Passed Payment.Application.Tests.Saga.PaymentSagaTests.Should_Transition_To_ThreeDInitiated_When_Initiated [307 ms]
+22:25:10.342-I Configured endpoint PaymentSagaState, Saga: Payment.Infrastructure.Saga.PaymentSagaState, State Machine: Payment.Infrastructure.Saga.PaymentSaga
+22:25:10.343-D Starting bus instances: IBus
+22:25:10.343-D Starting bus: loopback://localhost/
+22:25:10.343-D Endpoint Ready: loopback://localhost/PaymentSagaState
+22:25:10.343-D Endpoint Ready: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwh44bdxd5ex6ri
+22:25:10.343-I Bus started: loopback://localhost/
+22:25:10.343-D Create send transport: loopback://localhost/urn:message:Payment.Contract.Events:ThreeDInitiatedEvent
+22:25:10.344-D SEND loopback://localhost/urn:message:Payment.Contract.Events:ThreeDInitiatedEvent 53950000-fe7a-5aca-ab90-08de3da1fe95 Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.344-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:8ae8533d-a0d6-4c09-9eeb-74244ee23dd6 Created Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.344-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:8ae8533d-a0d6-4c09-9eeb-74244ee23dd6 Added Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.344-D Create send transport: loopback://localhost/PaymentSagaState
+22:25:10.344-D Create send transport: loopback://localhost/urn:message:Payment.Contract.Events:ThreeDCallbackReceivedEvent
+22:25:10.345-D SEND loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-d084-08de3da1fe95 Payment.Contract.Events.ThreeDTimeoutEvent
+22:25:10.345-D RECEIVE loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-ab90-08de3da1fe95 Payment.Contract.Events.ThreeDInitiatedEvent Payment.Infrastructure.Saga.PaymentSagaState(00:00:00.0007870)
+22:25:10.346-D SEND loopback://localhost/urn:message:Payment.Contract.Events:ThreeDCallbackReceivedEvent 53950000-fe7a-5aca-d64c-08de3da1fe95 Payment.Contract.Events.ThreeDCallbackReceivedEvent
+22:25:10.347-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:8ae8533d-a0d6-4c09-9eeb-74244ee23dd6 Used Payment.Contract.Events.ThreeDCallbackReceivedEvent
+22:25:10.347-D Stopping bus instances: IBus
+22:25:10.347-D Stopping bus: loopback://localhost/
+22:25:10.347-D Endpoint Stopping: loopback://localhost/PaymentSagaState
+22:25:10.347-D Consumer Stopping: loopback://localhost/PaymentSagaState (Stop Receive Transport)
+22:25:10.348-D RECEIVE loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-d64c-08de3da1fe95 Payment.Contract.Events.ThreeDCallbackReceivedEvent Payment.Infrastructure.Saga.PaymentSagaState(00:00:00.0009208)
+22:25:10.348-D Endpoint Completed: loopback://localhost/PaymentSagaState
+22:25:10.348-D Consumer Completed: loopback://localhost/PaymentSagaState: 2 received, 1 concurrent
+22:25:10.348-D Endpoint Stopping: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwh44bdxd5ex6ri
+22:25:10.348-D Consumer Stopping: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwh44bdxd5ex6ri (Stop Receive Transport)
+22:25:10.348-D Endpoint Completed: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwh44bdxd5ex6ri
+22:25:10.348-D Consumer Completed: loopback://localhost/192_testhost_bus_kqkoyy86xjpcwh44bdxd5ex6ri: 0 received, 0 concurrent
+22:25:10.348-I Bus stopped: loopback://localhost/
+22:25:10.350-I Configured endpoint PaymentSagaState, Saga: Payment.Infrastructure.Saga.PaymentSagaState, State Machine: Payment.Infrastructure.Saga.PaymentSaga
+22:25:10.351-D Starting bus instances: IBus
+22:25:10.351-D Starting bus: loopback://localhost/
+22:25:10.351-D Endpoint Ready: loopback://localhost/PaymentSagaState
+22:25:10.351-D Endpoint Ready: loopback://localhost/192_testhost_bus_kqkoyy86xjpciqqnbdxd5ex6rs
+22:25:10.351-I Bus started: loopback://localhost/
+22:25:10.351-D Create send transport: loopback://localhost/urn:message:Payment.Contract.Events:ThreeDInitiatedEvent
+22:25:10.351-D SEND loopback://localhost/urn:message:Payment.Contract.Events:ThreeDInitiatedEvent 53950000-fe7a-5aca-cf70-08de3da1fe96 Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.351-D Create send transport: loopback://localhost/urn:message:Payment.Contract.Events:ThreeDCallbackReceivedEvent
+22:25:10.351-D SEND loopback://localhost/urn:message:Payment.Contract.Events:ThreeDCallbackReceivedEvent 53950000-fe7a-5aca-d312-08de3da1fe96 Payment.Contract.Events.ThreeDCallbackReceivedEvent
+22:25:10.351-D Create send transport: loopback://localhost/urn:message:Payment.Contract.Events:ThreeDCompletedEvent
+22:25:10.351-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:de11b11a-d5ac-452e-be46-8d12f43b5850 Created Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.351-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:de11b11a-d5ac-452e-be46-8d12f43b5850 Added Payment.Contract.Events.ThreeDInitiatedEvent
+22:25:10.351-D Create send transport: loopback://localhost/PaymentSagaState
+22:25:10.351-D SEND loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-df24-08de3da1fe96 Payment.Contract.Events.ThreeDTimeoutEvent
+22:25:10.351-D RECEIVE loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-cf70-08de3da1fe96 Payment.Contract.Events.ThreeDInitiatedEvent Payment.Infrastructure.Saga.PaymentSagaState(00:00:00.0002568)
+22:25:10.352-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:de11b11a-d5ac-452e-be46-8d12f43b5850 Used Payment.Contract.Events.ThreeDCallbackReceivedEvent
+22:25:10.352-D RECEIVE loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-d312-08de3da1fe96 Payment.Contract.Events.ThreeDCallbackReceivedEvent Payment.Infrastructure.Saga.PaymentSagaState(00:00:00.0000954)
+22:25:10.353-D SEND loopback://localhost/urn:message:Payment.Contract.Events:ThreeDCompletedEvent 53950000-fe7a-5aca-e082-08de3da1fe96 Payment.Contract.Events.ThreeDCompletedEvent
+22:25:10.355-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:de11b11a-d5ac-452e-be46-8d12f43b5850 Used Payment.Contract.Events.ThreeDCompletedEvent
+22:25:10.359-D Stopping bus instances: IBus
+22:25:10.359-D Stopping bus: loopback://localhost/
+22:25:10.359-D Endpoint Stopping: loopback://localhost/PaymentSagaState
+22:25:10.359-D Consumer Stopping: loopback://localhost/PaymentSagaState (Stop Receive Transport)
+22:25:10.360-D SAGA:Payment.Infrastructure.Saga.PaymentSagaState:de11b11a-d5ac-452e-be46-8d12f43b5850 Removed Payment.Contract.Events.ThreeDCompletedEvent
+22:25:10.360-D RECEIVE loopback://localhost/PaymentSagaState 53950000-fe7a-5aca-e082-08de3da1fe96 Payment.Contract.Events.ThreeDCompletedEvent Payment.Infrastructure.Saga.PaymentSagaState(00:00:00.0059189)
+22:25:10.360-D Endpoint Completed: loopback://localhost/PaymentSagaState
+22:25:10.360-D Consumer Completed: loopback://localhost/PaymentSagaState: 3 received, 1 concurrent
+22:25:10.360-D Endpoint Stopping: loopback://localhost/192_testhost_bus_kqkoyy86xjpciqqnbdxd5ex6rs
+22:25:10.360-D Consumer Stopping: loopback://localhost/192_testhost_bus_kqkoyy86xjpciqqnbdxd5ex6rs (Stop Receive Transport)
+22:25:10.360-D Endpoint Completed: loopback://localhost/192_testhost_bus_kqkoyy86xjpciqqnbdxd5ex6rs
+22:25:10.360-D Consumer Completed: loopback://localhost/192_testhost_bus_kqkoyy86xjpciqqnbdxd5ex6rs: 0 received, 0 concurrent
+22:25:10.360-I Bus stopped: loopback://localhost/
+[xUnit.net 00:00:00.42]   Finished:    Payment.Application.Tests
+  Passed Payment.Application.Tests.Saga.PaymentSagaTests.Should_Transition_To_ThreeDPending_When_CallbackReceived [9 ms]
+  Passed Payment.Application.Tests.Saga.PaymentSagaTests.Should_Transition_To_ThreeDCompleted_When_Completed [11 ms]
+
+Test Run Successful.
+Total tests: 19
+     Passed: 19
+ Total time: 0.7573 Seconds
+[xUnit.net 00:00:00.74]   Discovering: Payment.Api.Tests
+[xUnit.net 00:00:00.75]   Discovered:  Payment.Api.Tests
+[xUnit.net 00:00:00.75]   Starting:    Payment.Api.Tests
+{"@timestamp":"2025-12-17T19:25:10.724Z","log.level":"INFO","message":"Starting Payment API...","service":{"name":"testhost","version":"15.0.0.0","environment":"Unknown","node":"192"}}
+  Passed Payment.Api.Tests.Features.Merchants.CreateMerchantCommandValidatorTests.Should_Not_Have_Error_When_TaxId_Is_Valid [12 ms]
+  Passed Payment.Api.Tests.Features.Merchants.CreateMerchantCommandValidatorTests.Should_Have_Error_When_Name_Is_Empty [5 ms]
+  Passed Payment.Api.Tests.Features.Merchants.CreateMerchantCommandValidatorTests.Should_Have_Error_When_TaxId_Is_Invalid_Length [< 1 ms]
+  Passed Payment.Api.Tests.Features.Merchants.CreateMerchantCommandValidatorTests.Should_Have_Error_When_Mcc_Is_Invalid [< 1 ms]
+  Passed Payment.Api.Tests.Features.Merchants.CreateMerchantCommandValidatorTests.Should_Not_Have_Error_When_Mcc_Is_Valid [< 1 ms]
+  Passed Payment.Api.Tests.Infrastructure.GlobalExceptionHandlerTests.TryHandleAsync_ShouldReturn404_WhenNotFoundExceptionOccurs [51 ms]
+  Passed Payment.Api.Tests.Infrastructure.GlobalExceptionHandlerTests.TryHandleAsync_ShouldIncludeTraceId [1 ms]
+{"@timestamp":"2025-12-17T19:25:10.829Z","log.level":"FATAL","message":"Payment API terminated unexpectedly","service":{"name":"testhost","version":"15.0.0.0","environment":"Unknown","node":"192"},"error":{"type":"System.AggregateException","message":"Some services are not able to be constructed (Error while validating the service descriptor \u0027ServiceType: MediatR.IRequestHandler\u00602[Payment.Application.Features.Payments.Commands.ProcessThreeDSecureCallback.ProcessThreeDSecureCallbackCommand,Payment.Contract.Common.Result\u00601[Payment.Contract.V1.Payments.ThreeDSecureCallbackResult]] Lifetime: Transient ImplementationType: Payment.Application.Features.Payments.Commands.ProcessThreeDSecureCallback.ProcessThreeDSecureCallbackCommandHandler\u0027: Unable to resolve service for type \u0027MassTransit.IPublishEndpoint\u0027 while attempting to activate \u0027Payment.Application.Features.Payments.Commands.ProcessThreeDSecureCallback.ProcessThreeDSecureCallbackCommandHandler\u0027.) (Error while validating the service descriptor \u0027ServiceType: MediatR.IRequestHandler\u00602[Payment.Application.Features.Payments.Commands.InitThreeDSecure.InitThreeDSecureCommand,Payment.Contract.Common.Result\u00601[Payment.Contract.V1.Payments.InitThreeDSecureResponse]] Lifetime: Transient ImplementationType: Payment.Application.Features.Payments.Commands.InitThreeDSecure.InitThreeDSecureCommandHandler\u0027: Unable to resolve service for type \u0027MassTransit.IPublishEndpoint\u0027 while attempting to activate \u0027Payment.Application.Features.Payments.Commands.InitThreeDSecure.InitThreeDSecureCommandHandler\u0027.) (Error while validating the service descriptor \u0027ServiceType: MediatR.IRequestHandler\u00602[Payment.Application.Features.Payments.Commands.Complete3DSecure.Complete3DSecureCommand,Payment.Contract.Common.Result\u00601[Payment.Contract.V1.Payments.Complete3DSecureResponse]] Lifetime: Transient ImplementationType: Payment.Application.Features.Payments.Commands.Complete3DSecure.Complete3DSecureCommandHandler\u0027: Unable to resolve service for type \u0027MassTransit.IPublishEndpoint\u0027 while attempting to activate \u0027Payment.Application.Features.Payments.Commands.Complete3DSecure.Complete3DSecureCommandHandler\u0027.)","stack_trace":"   at Microsoft.Extensions.DependencyInjection.ServiceProvider..ctor(ICollection\u00601 serviceDescriptors, ServiceProviderOptions options)\n   at Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(IServiceCollection services, ServiceProviderOptions options)\n   at Microsoft.Extensions.Hosting.HostApplicationBuilder.\u003C\u003Ec__DisplayClass12_0.\u003C.ctor\u003Eb__0()\n   at Microsoft.Extensions.Hosting.HostApplicationBuilder.Build()\n   at Microsoft.AspNetCore.Builder.WebApplicationBuilder.Build()\n   at Program.\u003CMain\u003E$(String[] args) in /Users/burak/Documents/projects/personal/payment/pos/Payment/src/Payment.Api/Program.cs:line 119"}}
+{"@timestamp":"2025-12-17T19:25:10.836Z","log.level":"INFO","message":"Starting Payment API...","service":{"name":"testhost","version":"15.0.0.0","environment":"Unknown","node":"192"}}
+[xUnit.net 00:00:00.91]     Payment.Api.Tests.HealthCheckTests.Get_HealthLive_ReturnsOk [FAIL]
+[xUnit.net 00:00:00.91]       System.InvalidOperationException : The entry point exited without ever building an IHost.
+[xUnit.net 00:00:00.91]       Stack Trace:
+[xUnit.net 00:00:00.91]            at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.CreateHost()
+[xUnit.net 00:00:00.91]            at Microsoft.Extensions.Hosting.HostFactoryResolver.<>c__DisplayClass10_0.<ResolveHostFactory>b__0(String[] args)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.DeferredHostBuilder.Build()
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateHost(IHostBuilder builder)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.DelegatedWebApplicationFactory.CreateHost(IHostBuilder builder)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.ConfigureHostBuilder(IHostBuilder hostBuilder)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.StartServer()
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(DelegatingHandler[] handlers)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(Uri baseAddress, DelegatingHandler[] handlers)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient(WebApplicationFactoryClientOptions options)
+[xUnit.net 00:00:00.91]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient()
+[xUnit.net 00:00:00.91]         /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/HealthCheckTests.cs(61,0): at Payment.Api.Tests.HealthCheckTests.Get_HealthLive_ReturnsOk()
+[xUnit.net 00:00:00.91]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:00.92]     Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_NewKey_ShouldProcessAndCache [FAIL]
+[xUnit.net 00:00:00.92]       Assert.Equal() Failure
+[xUnit.net 00:00:00.92]       Expected: 200
+[xUnit.net 00:00:00.92]       Actual:   409
+[xUnit.net 00:00:00.92]       Stack Trace:
+[xUnit.net 00:00:00.92]         /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/Infrastructure/Middleware/IdempotencyMiddlewareTests.cs(113,0): at Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_NewKey_ShouldProcessAndCache()
+[xUnit.net 00:00:00.92]         --- End of stack trace from previous location ---
+{"@timestamp":"2025-12-17T19:25:10.866Z","log.level":"FATAL","message":"Payment API terminated unexpectedly","service":{"name":"testhost","version":"15.0.0.0","environment":"Unknown","node":"192"},"error":{"type":"System.AggregateException","message":"Some services are not able to be constructed (Error while validating the service descriptor \u0027ServiceType: MediatR.IRequestHandler\u00602[Payment.Application.Features.Payments.Commands.ProcessThreeDSecureCallback.ProcessThreeDSecureCallbackCommand,Payment.Contract.Common.Result\u00601[Payment.Contract.V1.Payments.ThreeDSecureCallbackResult]] Lifetime: Transient ImplementationType: Payment.Application.Features.Payments.Commands.ProcessThreeDSecureCallback.ProcessThreeDSecureCallbackCommandHandler\u0027: Unable to resolve service for type \u0027MassTransit.IPublishEndpoint\u0027 while attempting to activate \u0027Payment.Application.Features.Payments.Commands.ProcessThreeDSecureCallback.ProcessThreeDSecureCallbackCommandHandler\u0027.) (Error while validating the service descriptor \u0027ServiceType: MediatR.IRequestHandler\u00602[Payment.Application.Features.Payments.Commands.InitThreeDSecure.InitThreeDSecureCommand,Payment.Contract.Common.Result\u00601[Payment.Contract.V1.Payments.InitThreeDSecureResponse]] Lifetime: Transient ImplementationType: Payment.Application.Features.Payments.Commands.InitThreeDSecure.InitThreeDSecureCommandHandler\u0027: Unable to resolve service for type \u0027MassTransit.IPublishEndpoint\u0027 while attempting to activate \u0027Payment.Application.Features.Payments.Commands.InitThreeDSecure.InitThreeDSecureCommandHandler\u0027.) (Error while validating the service descriptor \u0027ServiceType: MediatR.IRequestHandler\u00602[Payment.Application.Features.Payments.Commands.Complete3DSecure.Complete3DSecureCommand,Payment.Contract.Common.Result\u00601[Payment.Contract.V1.Payments.Complete3DSecureResponse]] Lifetime: Transient ImplementationType: Payment.Application.Features.Payments.Commands.Complete3DSecure.Complete3DSecureCommandHandler\u0027: Unable to resolve service for type \u0027MassTransit.IPublishEndpoint\u0027 while attempting to activate \u0027Payment.Application.Features.Payments.Commands.Complete3DSecure.Complete3DSecureCommandHandler\u0027.)","stack_trace":"   at Microsoft.Extensions.DependencyInjection.ServiceProvider..ctor(ICollection\u00601 serviceDescriptors, ServiceProviderOptions options)\n   at Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(IServiceCollection services, ServiceProviderOptions options)\n   at Microsoft.Extensions.Hosting.HostApplicationBuilder.\u003C\u003Ec__DisplayClass12_0.\u003C.ctor\u003Eb__0()\n   at Microsoft.Extensions.Hosting.HostApplicationBuilder.Build()\n   at Microsoft.AspNetCore.Builder.WebApplicationBuilder.Build()\n   at Program.\u003CMain\u003E$(String[] args) in /Users/burak/Documents/projects/personal/payment/pos/Payment/src/Payment.Api/Program.cs:line 119"}}
+[xUnit.net 00:00:00.94]     Payment.Api.Tests.HealthCheckTests.Get_Health_ReturnsOkAndJson [FAIL]
+[xUnit.net 00:00:00.94]       System.InvalidOperationException : The entry point exited without ever building an IHost.
+[xUnit.net 00:00:00.94]       Stack Trace:
+[xUnit.net 00:00:00.94]            at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.CreateHost()
+[xUnit.net 00:00:00.94]            at Microsoft.Extensions.Hosting.HostFactoryResolver.<>c__DisplayClass10_0.<ResolveHostFactory>b__0(String[] args)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.DeferredHostBuilder.Build()
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateHost(IHostBuilder builder)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.DelegatedWebApplicationFactory.CreateHost(IHostBuilder builder)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.ConfigureHostBuilder(IHostBuilder hostBuilder)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.StartServer()
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(DelegatingHandler[] handlers)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(Uri baseAddress, DelegatingHandler[] handlers)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient(WebApplicationFactoryClientOptions options)
+[xUnit.net 00:00:00.94]            at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient()
+[xUnit.net 00:00:00.94]         /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/HealthCheckTests.cs(76,0): at Payment.Api.Tests.HealthCheckTests.Get_Health_ReturnsOkAndJson()
+[xUnit.net 00:00:00.94]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:00.94]   Finished:    Payment.Api.Tests
+  Passed Payment.Api.Tests.Infrastructure.GlobalExceptionHandlerTests.TryHandleAsync_ShouldReturn500_WhenGenericExceptionOccurs [< 1 ms]
+  Passed Payment.Api.Tests.Infrastructure.GlobalExceptionHandlerTests.TryHandleAsync_ShouldReturn400_WhenValidationExceptionOccurs [1 ms]
+  Passed Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_NonPostOrPatchRequest_ShouldCallNext [124 ms]
+  Failed Payment.Api.Tests.HealthCheckTests.Get_HealthLive_ReturnsOk [132 ms]
+  Error Message:
+   System.InvalidOperationException : The entry point exited without ever building an IHost.
+  Stack Trace:
+     at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.CreateHost()
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.<>c__DisplayClass10_0.<ResolveHostFactory>b__0(String[] args)
+   at Microsoft.AspNetCore.Mvc.Testing.DeferredHostBuilder.Build()
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateHost(IHostBuilder builder)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.DelegatedWebApplicationFactory.CreateHost(IHostBuilder builder)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.ConfigureHostBuilder(IHostBuilder hostBuilder)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.StartServer()
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(DelegatingHandler[] handlers)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(Uri baseAddress, DelegatingHandler[] handlers)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient(WebApplicationFactoryClientOptions options)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient()
+   at Payment.Api.Tests.HealthCheckTests.Get_HealthLive_ReturnsOk() in /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/HealthCheckTests.cs:line 61
+--- End of stack trace from previous location ---
+  Failed Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_NewKey_ShouldProcessAndCache [21 ms]
+  Error Message:
+   Assert.Equal() Failure
+Expected: 200
+Actual:   409
+  Stack Trace:
+     at Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_NewKey_ShouldProcessAndCache() in /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/Infrastructure/Middleware/IdempotencyMiddlewareTests.cs:line 113
+--- End of stack trace from previous location ---
+  Passed Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_MissingHeader_ShouldReturn400 [< 1 ms]
+  Passed Payment.Api.Tests.Infrastructure.Middleware.IdempotencyMiddlewareTests.InvokeAsync_ProcessingKey_ShouldReturn409 [4 ms]
+  Failed Payment.Api.Tests.HealthCheckTests.Get_Health_ReturnsOkAndJson [31 ms]
+  Error Message:
+   System.InvalidOperationException : The entry point exited without ever building an IHost.
+  Stack Trace:
+     at Microsoft.Extensions.Hosting.HostFactoryResolver.HostingListener.CreateHost()
+   at Microsoft.Extensions.Hosting.HostFactoryResolver.<>c__DisplayClass10_0.<ResolveHostFactory>b__0(String[] args)
+   at Microsoft.AspNetCore.Mvc.Testing.DeferredHostBuilder.Build()
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateHost(IHostBuilder builder)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.DelegatedWebApplicationFactory.CreateHost(IHostBuilder builder)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.ConfigureHostBuilder(IHostBuilder hostBuilder)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.StartServer()
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(DelegatingHandler[] handlers)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateDefaultClient(Uri baseAddress, DelegatingHandler[] handlers)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient(WebApplicationFactoryClientOptions options)
+   at Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.CreateClient()
+   at Payment.Api.Tests.HealthCheckTests.Get_Health_ReturnsOkAndJson() in /Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/HealthCheckTests.cs:line 76
+--- End of stack trace from previous location ---
+
+Test Run Failed.
+Total tests: 15
+     Passed: 12
+     Failed: 3
+ Total time: 1.2783 Seconds
+     1>Project "/Users/burak/Documents/projects/personal/payment/pos/Payment/Payment.sln" (1) is building "/Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/Payment.Api.Tests.csproj" (8) on node 4 (VSTest target(s)).
+     8>_VSTestConsole:
+         MSB4181: The "VSTestTask" task returned false but did not log an error.
+     8>Done Building Project "/Users/burak/Documents/projects/personal/payment/pos/Payment/tests/Payment.Api.Tests/Payment.Api.Tests.csproj" (VSTest target(s)) -- FAILED.
+     1>Done Building Project "/Users/burak/Documents/projects/personal/payment/pos/Payment/Payment.sln" (VSTest target(s)) -- FAILED.
+
+Build FAILED.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.23

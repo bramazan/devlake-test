@@ -9,7 +9,7 @@ using Payment.Infrastructure.Connectors.IsBank.Models;
 
 namespace Payment.Infrastructure.Connectors.IsBank;
 
-public class IsBankConnector : PaymentConnectorBase, IPaymentConnector
+public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
 {
     private readonly HttpClient _httpClient;
     private readonly IsBankTransformer _transformer;
@@ -86,6 +86,87 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector
         CancellationToken ct = default)
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for IsBank yet.");
+    }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        // IsBank uses Nestpay protocol - PostAuth
+        var storeKey = routerData.ConnectorConfig.StoreKey?.Expose() ?? string.Empty;
+        var password = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty;
+        var clientId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
+        var xmlRequest = $@"
+            <CC5Request>
+              <Name>{storeKey}</Name>
+              <Password>{password}</Password>
+              <ClientId>{clientId}</ClientId>
+              <OrderId>{routerData.Request.ProviderTransactionId}</OrderId>
+              <Type>PostAuth</Type>
+              <Total>{routerData.Request.Amount:F2}</Total>
+              <Currency>{MapCurrencyCode(routerData.Request.Currency)}</Currency>
+            </CC5Request>";
+
+        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        var captureResponse = ParseIsBankCaptureResponse(responseContent, routerData.Request.Amount);
+        routerData.Response = captureResponse;
+        return routerData;
+    }
+
+    private CaptureResponse ParseIsBankCaptureResponse(string responseContent, decimal requestedAmount)
+    {
+        if (responseContent.Contains("<ProcReturnCode>00</ProcReturnCode>") && responseContent.Contains("<Response>Approved</Response>"))
+        {
+            var transId = ExtractXmlValue(responseContent, "TransId");
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = transId ?? "UNKNOWN",
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        var errorCode = ExtractXmlValue(responseContent, "ProcReturnCode") ?? "99";
+        var errorMessage = ExtractXmlValue(responseContent, "ErrMsg") ?? "Capture failed";
+
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = MapErrorCode(errorCode),
+                Message = errorMessage,
+                ConnectorCode = errorCode,
+                ConnectorMessage = errorMessage
+            }
+        };
+    }
+
+    private string MapErrorCode(string procReturnCode) => procReturnCode switch
+    {
+        "00" => "SUCCESS",
+        "51" => "INSUFFICIENT_FUNDS",
+        "25" => "TRANSACTION_NOT_FOUND",
+        "96" => "SYSTEM_ERROR",
+        _ => "UNKNOWN_ERROR"
+    };
+
+    private string MapCurrencyCode(string currency) => currency switch
+    {
+        "TRY" => "949",
+        "USD" => "840",
+        "EUR" => "978",
+        _ => "949"
+    };
+
+    private string? ExtractXmlValue(string xml, string tagName)
+    {
+        var pattern = $"<{tagName}>([^<]+)</{tagName}>";
+        var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     private string SerializeToXml<T>(T obj)

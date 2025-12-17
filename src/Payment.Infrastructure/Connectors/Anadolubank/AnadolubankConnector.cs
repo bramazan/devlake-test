@@ -9,7 +9,7 @@ using Payment.Infrastructure.Connectors.Anadolubank.Models;
 
 namespace Payment.Infrastructure.Connectors.Anadolubank;
 
-public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector
+public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
 {
     private readonly HttpClient _httpClient;
     private readonly AnadolubankTransformer _transformer;
@@ -86,6 +86,73 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector
         CancellationToken ct = default)
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for Anadolubank yet.");
+    }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        // Anadolubank custom XML PostAuth request
+        var merchantCode = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
+        var xmlRequest = $@"
+            <AnadolubankRequest>
+              <MerchantCode>{merchantCode}</MerchantCode>
+              <TransactionId>{routerData.Request.ProviderTransactionId}</TransactionId>
+              <TransactionType>PostAuth</TransactionType>
+              <Amount>{routerData.Request.Amount:F2}</Amount>
+            </AnadolubankRequest>";
+
+        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        var captureResponse = ParseAnadolubankCaptureResponse(responseContent, routerData.Request.Amount);
+        routerData.Response = captureResponse;
+        return routerData;
+    }
+
+    private CaptureResponse ParseAnadolubankCaptureResponse(string responseContent, decimal requestedAmount)
+    {
+        if (responseContent.Contains("<ResponseCode>0000</ResponseCode>"))
+        {
+            var transId = ExtractXmlValue(responseContent, "TransactionId");
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = transId ?? "UNKNOWN",
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        var errorCode = ExtractXmlValue(responseContent, "ResponseCode") ?? "9999";
+        var errorMessage = ExtractXmlValue(responseContent, "ErrorMessage") ?? "Capture failed";
+
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = MapAnadolubankErrorCode(errorCode),
+                Message = errorMessage,
+                ConnectorCode = errorCode,
+                ConnectorMessage = errorMessage
+            }
+        };
+    }
+
+    private string MapAnadolubankErrorCode(string responseCode) => responseCode switch
+    {
+        "0000" => "SUCCESS",
+        "0051" => "INSUFFICIENT_FUNDS",
+        "0025" => "TRANSACTION_NOT_FOUND",
+        _ => "UNKNOWN_ERROR"
+    };
+
+    private string? ExtractXmlValue(string xml, string tagName)
+    {
+        var pattern = $"<{tagName}>([^<]+)</{tagName}>";
+        var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     private string SerializeToXml<T>(T obj)

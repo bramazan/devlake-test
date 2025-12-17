@@ -16,6 +16,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     
     // Business Fields
     public string OrderId { get; private set; } = string.Empty;
+    public string? ProviderTransactionId { get; private set; }
     public string? ExternalId { get; private set; }
     public decimal Amount { get; private set; }          // DECIMAL(19,4)
     public decimal PaidAmount { get; private set; }      // DECIMAL(19,4)
@@ -476,6 +477,22 @@ public class Transaction : BaseEntity, IAggregateRoot
 
         AuthorizedAt = DateTime.UtcNow;
         PreAuthExpiresAt = DateTime.UtcNow.AddDays(expirationDays);
+    }
+
+    /// <summary>
+    /// Sets the provider transaction ID received from the bank/payment gateway.
+    /// </summary>
+    /// <param name="providerTransactionId">Bank-provided transaction reference ID</param>
+    public void SetProviderTransactionId(string providerTransactionId)
+    {
+        if (string.IsNullOrWhiteSpace(providerTransactionId))
+        {
+            throw new ArgumentException(
+                "Provider transaction ID cannot be null or empty", 
+                nameof(providerTransactionId));
+        }
+
+        ProviderTransactionId = providerTransactionId;
     }
 }
 

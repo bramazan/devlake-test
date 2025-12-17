@@ -9,7 +9,7 @@ using Payment.Infrastructure.Connectors.Halkbank.Models;
 
 namespace Payment.Infrastructure.Connectors.Halkbank;
 
-public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector
+public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
 {
     private readonly HttpClient _httpClient;
     private readonly HalkbankTransformer _transformer;
@@ -87,6 +87,68 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector
         CancellationToken ct = default)
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for Halkbank yet.");
+    }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        // Halkbank SOAP PostAuth request
+        var merchantId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
+        var terminalId = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty;
+        var soapRequest = $@"
+            <soapenv:Envelope xmlns:soapenv=""http://schemas.xmlsoap.org/soap/envelope/"">
+              <soapenv:Body>
+                <PostAuth>
+                  <MerchantId>{merchantId}</MerchantId>
+                  <TerminalId>{terminalId}</TerminalId>
+                  <OrderNumber>{routerData.Request.ProviderTransactionId}</OrderNumber>
+                  <Amount>{routerData.Request.Amount:F2}</Amount>
+                </PostAuth>
+              </soapenv:Body>
+            </soapenv:Envelope>";
+
+        var content = new StringContent(soapRequest, Encoding.UTF8, "text/xml");
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        var captureResponse = ParseHalkbankCaptureResponse(responseContent, routerData.Request.Amount);
+        routerData.Response = captureResponse;
+        return routerData;
+    }
+
+    private CaptureResponse ParseHalkbankCaptureResponse(string responseContent, decimal requestedAmount)
+    {
+        // Simple SOAP response parsing
+        if (responseContent.Contains("<Response>Approved</Response>"))
+        {
+            var refNum = ExtractXmlValue(responseContent, "ReferenceNumber");
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = refNum ?? "UNKNOWN",
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        var errorMessage = ExtractXmlValue(responseContent, "ErrorMessage") ?? "Capture failed";
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = responseContent.Contains("InsufficientFunds") ? "INSUFFICIENT_FUNDS" : "UNKNOWN_ERROR",
+                Message = errorMessage,
+                ConnectorMessage = errorMessage
+            }
+        };
+    }
+
+    private string? ExtractXmlValue(string xml, string tagName)
+    {
+        var pattern = $"<{tagName}>([^<]+)</{tagName}>";
+        var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     private string SerializeToXml<T>(T obj)

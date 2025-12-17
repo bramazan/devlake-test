@@ -345,7 +345,7 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
-                        .HasColumnType("numeric")
+                        .HasColumnType("DECIMAL(19,4)")
                         .HasColumnName("amount");
 
                     b.Property<DateTime?>("CompletedAt")
@@ -358,42 +358,57 @@ namespace Payment.Infrastructure.Migrations
 
                     b.Property<string>("Currency")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
                     b.Property<string>("ErrorCode")
-                        .HasColumnType("text")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
                         .HasColumnName("error_code");
 
                     b.Property<string>("ErrorMessage")
-                        .HasColumnType("text")
+                        .HasColumnType("TEXT")
                         .HasColumnName("error_message");
 
                     b.Property<string>("ProviderCaptureId")
-                        .HasColumnType("text")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("provider_capture_id");
 
                     b.Property<string>("Reason")
-                        .HasColumnType("text")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("reason");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer")
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
                     b.Property<Guid>("TransactionId")
                         .HasColumnType("uuid")
                         .HasColumnName("transaction_id");
 
-                    b.Property<DateTime?>("UpdatedAt")
+                    b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id")
                         .HasName("pk_captures");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("idx_captures_created_at");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("idx_captures_status");
+
                     b.HasIndex("TransactionId")
-                        .HasDatabaseName("ix_captures_transaction_id");
+                        .HasDatabaseName("idx_captures_transaction_id");
+
+                    b.HasIndex("TransactionId", "Status")
+                        .HasDatabaseName("idx_captures_transaction_status");
 
                     b.ToTable("captures", (string)null);
                 });
@@ -963,6 +978,10 @@ namespace Payment.Infrastructure.Migrations
                     b.Property<DateTime?>("PreAuthExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pre_auth_expires_at");
+
+                    b.Property<string>("ProviderTransactionId")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_transaction_id");
 
                     b.Property<Guid?>("ShippingAddressId")
                         .HasColumnType("uuid")

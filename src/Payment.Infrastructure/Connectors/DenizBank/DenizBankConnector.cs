@@ -9,7 +9,7 @@ using Payment.Infrastructure.Connectors.DenizBank.Models;
 
 namespace Payment.Infrastructure.Connectors.DenizBank;
 
-public class DenizBankConnector : PaymentConnectorBase, IPaymentConnector
+public class DenizBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
 {
     private readonly HttpClient _httpClient;
     private readonly DenizBankTransformer _transformer;
@@ -87,6 +87,77 @@ public class DenizBankConnector : PaymentConnectorBase, IPaymentConnector
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for DenizBank yet.");
     }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        // Denizbank InterVPOS JSON request
+        var jsonRequest = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            TxnType = "PostAuth",
+            SecureType = "NonSecure",
+            OrderId = routerData.Request.ProviderTransactionId,
+            PurchAmount = routerData.Request.Amount.ToString("F2"),
+            Currency = MapCurrencyCode(routerData.Request.Currency)
+        });
+
+        var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        var captureResponse = ParseDenizbankCaptureResponse(responseContent, routerData.Request.Amount);
+        routerData.Response = captureResponse;
+        return routerData;
+    }
+
+    private CaptureResponse ParseDenizbankCaptureResponse(string responseContent, decimal requestedAmount)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(responseContent);
+        var root = doc.RootElement;
+
+        if (root.TryGetProperty("ResponseCode", out var respCode) && respCode.GetString() == "00")
+        {
+            var provisionNo = root.TryGetProperty("ProvisionNo", out var prov) ? prov.GetString() : "UNKNOWN";
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = provisionNo,
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        var errorCode = respCode.GetString() ?? "99";
+        var errorMessage = root.TryGetProperty("ResponseMessage", out var msg) ? msg.GetString() : "Capture failed";
+
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = MapDenizbankErrorCode(errorCode),
+                Message = errorMessage,
+                ConnectorCode = errorCode,
+                ConnectorMessage = errorMessage
+            }
+        };
+    }
+
+    private string MapDenizbankErrorCode(string respCode) => respCode switch
+    {
+        "00" => "SUCCESS",
+        "05" => "DO_NOT_HONOR",
+        "51" => "INSUFFICIENT_FUNDS",
+        _ => "UNKNOWN_ERROR"
+    };
+
+    private string MapCurrencyCode(string currency) => currency switch
+    {
+        "TRY" => "949",
+        "USD" => "840",
+        "EUR" => "978",
+        _ => "949"
+    };
 
     private string SerializeToXml<T>(T obj)
     {

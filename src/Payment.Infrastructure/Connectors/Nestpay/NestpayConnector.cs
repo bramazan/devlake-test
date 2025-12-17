@@ -9,7 +9,8 @@ using Payment.Infrastructure.Connectors.Nestpay.Models;
 
 namespace Payment.Infrastructure.Connectors.Nestpay;
 
-public class NestpayConnector : PaymentConnectorBase, IPaymentConnector
+public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
+
 {
     private readonly HttpClient _httpClient;
     private readonly NestpayTransformer _transformer;
@@ -87,6 +88,75 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for Nestpay yet.");
     }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        var request = new CC5Request
+        {
+            Name = routerData.ConnectorConfig.StoreKey?.Expose() ?? string.Empty,
+            Password = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty,
+            ClientId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty,
+            OrderId = routerData.Request.ProviderTransactionId,
+            Type = "PostAuth",
+            Total = routerData.Request.Amount.ToString("F2"),
+            Currency = GetCurrencyCode(routerData.Request.Currency)
+        };
+
+        var xmlRequest = SerializeToXml(request);
+        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
+
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
+
+        routerData.Response = TransformCaptureResponse(cc5Response, routerData.Request.Amount);
+        return routerData;
+    }
+
+    private CaptureResponse TransformCaptureResponse(CC5Response cc5Response, decimal requestedAmount)
+    {
+        if (cc5Response.ProcReturnCode == "00" && cc5Response.Response == "Approved")
+        {
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = cc5Response.TransId,
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = MapErrorCode(cc5Response.ProcReturnCode),
+                Message = cc5Response.ErrMsg ?? "Capture failed",
+                ConnectorCode = cc5Response.ProcReturnCode,
+                ConnectorMessage = cc5Response.ErrMsg
+            }
+        };
+    }
+
+    private string MapErrorCode(string procReturnCode) => procReturnCode switch
+    {
+        "00" => "SUCCESS",
+        "51" => "INSUFFICIENT_FUNDS",
+        "25" => "TRANSACTION_NOT_FOUND",
+        "96" => "SYSTEM_ERROR",
+        _ => "UNKNOWN_ERROR"
+    };
+
+    private string GetCurrencyCode(string currency) => currency switch
+    {
+        "TRY" => "949",
+        "USD" => "840",
+        "EUR" => "978",
+        _ => "949" // Default to TRY
+    };
 
     private string SerializeToXml<T>(T obj)
     {

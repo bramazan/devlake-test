@@ -9,7 +9,7 @@ using Payment.Infrastructure.Connectors.Vakifbank.Models;
 
 namespace Payment.Infrastructure.Connectors.Vakifbank;
 
-public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector
+public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
 {
     private readonly HttpClient _httpClient;
     private readonly VakifbankTransformer _transformer;
@@ -86,6 +86,75 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector
         CancellationToken ct = default)
     {
         throw new NotImplementedException("Verify3DSecureCallbackAsync is not implemented for Vakifbank yet.");
+    }
+
+    public async Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
+        CancellationToken ct = default)
+    {
+        // Vakifbank GET 7/24 PostAuth request
+        var merchantId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
+        var terminalId = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty;
+        var xmlRequest = $@"
+            <VposRequest>
+              <MbrId>{merchantId}</MbrId>
+              <MerchantId>{terminalId}</MerchantId>
+              <TransactionType>postauth</TransactionType>
+              <ReferenceTransactionId>{routerData.Request.ProviderTransactionId}</ReferenceTransactionId>
+              <Amount>{routerData.Request.Amount:F2}</Amount>
+            </VposRequest>";
+
+        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
+        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var responseContent = await response.Content.ReadAsStringAsync(ct);
+
+        var captureResponse = ParseVakifbankCaptureResponse(responseContent, routerData.Request.Amount);
+        routerData.Response = captureResponse;
+        return routerData;
+    }
+
+    private CaptureResponse ParseVakifbankCaptureResponse(string responseContent, decimal requestedAmount)
+    {
+        if (responseContent.Contains("<ResultCode>00</ResultCode>"))
+        {
+            var hostRefNum = ExtractXmlValue(responseContent, "HostRefNum");
+            return new CaptureResponse
+            {
+                Success = true,
+                ConnectorCaptureId = hostRefNum ?? "UNKNOWN",
+                CapturedAmount = requestedAmount
+            };
+        }
+
+        var errorCode = ExtractXmlValue(responseContent, "ResultCode") ?? "99";
+        var errorMessage = ExtractXmlValue(responseContent, "ResultMessage") ?? "Capture failed";
+
+        return new CaptureResponse
+        {
+            Success = false,
+            Error = new PaymentError
+            {
+                Code = MapVakifbankErrorCode(errorCode),
+                Message = errorMessage,
+                ConnectorCode = errorCode,
+                ConnectorMessage = errorMessage
+            }
+        };
+    }
+
+    private string MapVakifbankErrorCode(string resultCode) => resultCode switch
+    {
+        "00" => "SUCCESS",
+        "51" => "INSUFFICIENT_FUNDS",
+        "12" => "INVALID_TRANSACTION",
+        _ => "UNKNOWN_ERROR"
+    };
+
+    private string? ExtractXmlValue(string xml, string tagName)
+    {
+        var pattern = $"<{tagName}>([^<]+)</{tagName}>";
+        var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
+        return match.Success ? match.Groups[1].Value : null;
     }
 
     private string SerializeToXml<T>(T obj)
