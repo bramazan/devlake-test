@@ -13,5 +13,6 @@ public enum TransactionStatus
     Failed,             // DB: FAILED
     Refunded,           // DB: REFUNDED
     PartiallyRefunded,  // DB: PARTIALLY_REFUNDED
+    Voided,             // DB: VOIDED - Void/Cancel edilmiş
     Canceled            // DB: CANCELED
 }

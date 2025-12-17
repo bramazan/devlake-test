@@ -52,4 +52,11 @@ public class ConnectorRouter : IConnectorRouter
 
         return new Connectors.Decorators.MetricCollectingConnectorDecorator(connector, _metricsCollector);
     }
+
+    public IVoidConnector? GetVoidConnector(ConnectorConfiguration config)
+    {
+        // For now, return null as connector implementations need to implement IVoidConnector
+        // TODO: Implement IVoidConnector for each bank connector
+        return null;
+    }
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Payment.Application.Interfaces;
 using Payment.Domain.Common;
 using Payment.Domain.Entities;
+using Payment.Infrastructure.Saga;
 
 namespace Payment.Infrastructure.Persistence;
 
@@ -51,6 +52,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<RoutingRule> RoutingRules => Set<RoutingRule>();
     public DbSet<CommissionRate> CommissionRates => Set<CommissionRate>();
     public DbSet<Payment.Domain.Entities.WebhookOutboxMessage> WebhookOutboxMessages => Set<Payment.Domain.Entities.WebhookOutboxMessage>();
+    public DbSet<PaymentSagaState> PaymentSagaStates => Set<PaymentSagaState>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -164,6 +166,15 @@ public class ApplicationDbContext : DbContext, IAppDbContext
                 .WithMany()
                 .HasForeignKey(e => e.ConnectorId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PaymentSagaState configuration
+        modelBuilder.Entity<PaymentSagaState>(entity =>
+        {
+            entity.HasKey(e => e.CorrelationId);
+            entity.Property(e => e.CurrentState).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.RowVersion).IsRowVersion();
         });
 
         base.OnModelCreating(modelBuilder);

@@ -6,4 +6,5 @@ namespace Payment.Application.Interfaces;
 public interface IConnectorRouter
 {
     IPaymentConnector GetConnector(ConnectorConfiguration config);
+    IVoidConnector? GetVoidConnector(ConnectorConfiguration config);
 }

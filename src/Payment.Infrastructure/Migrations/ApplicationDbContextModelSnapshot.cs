@@ -730,6 +730,10 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("card_id");
 
+                    b.Property<string>("Cavv")
+                        .HasColumnType("text")
+                        .HasColumnName("cavv");
+
                     b.Property<decimal>("CommissionAmount")
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)")
@@ -758,6 +762,10 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<string>("Eci")
+                        .HasColumnType("text")
+                        .HasColumnName("eci");
+
                     b.Property<string>("ErrorCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -775,6 +783,10 @@ namespace Payment.Infrastructure.Migrations
                     b.Property<int>("InstallmentCount")
                         .HasColumnType("integer")
                         .HasColumnName("installment_count");
+
+                    b.Property<string>("MdStatus")
+                        .HasColumnType("text")
+                        .HasColumnName("md_status");
 
                     b.Property<Guid>("MerchantId")
                         .HasColumnType("uuid")
@@ -823,6 +835,18 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("sub_merchant_id");
 
+                    b.Property<DateTime?>("ThreeDCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("three_d_completed_at");
+
+                    b.Property<DateTime?>("ThreeDInitiatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("three_d_initiated_at");
+
+                    b.Property<string>("ThreeDSessionId")
+                        .HasColumnType("text")
+                        .HasColumnName("three_d_session_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -830,6 +854,18 @@ namespace Payment.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
+
+                    b.Property<string>("VoidReason")
+                        .HasColumnType("text")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.Property<string>("Xid")
+                        .HasColumnType("text")
+                        .HasColumnName("xid");
 
                     b.HasKey("Id")
                         .HasName("pk_transactions");
@@ -907,6 +943,62 @@ namespace Payment.Infrastructure.Migrations
                         .HasName("pk_webhook_outbox_messages");
 
                     b.ToTable("webhook_outbox_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Payment.Infrastructure.Saga.PaymentSagaState", b =>
+                {
+                    b.Property<Guid>("CorrelationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_date");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("CurrentState")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("current_state");
+
+                    b.Property<Guid?>("ExpirationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expiration_id");
+
+                    b.Property<Guid>("MerchantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merchant_id");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<DateTime>("UpdatedDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_date");
+
+                    b.HasKey("CorrelationId")
+                        .HasName("pk_payment_saga_states");
+
+                    b.ToTable("payment_saga_states", (string)null);
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.Address", b =>

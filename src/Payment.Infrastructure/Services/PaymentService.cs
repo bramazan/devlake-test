@@ -611,4 +611,140 @@ public class PaymentService : IPaymentService
                 ErrorCategories.SystemError);
         }
     }
+
+    public async Task<Result<ContractV1.VoidTransactionResponse>> VoidTransactionAsync(
+        Guid transactionId,
+        string? reason,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation(
+                "Void operation initiated: TransactionId={TransactionId}, Reason={Reason}",
+                transactionId,
+                reason);
+
+            // 1. Load Transaction
+            var transaction = await _transactionRepository.GetByIdAsync(transactionId, ct);
+            if (transaction == null)
+            {
+                _logger.LogWarning("Void failed: Transaction not found. TransactionId={TransactionId}", transactionId);
+                return Result<ContractV1.VoidTransactionResponse>.Failure(
+                    ErrorCodes.TransactionNotFound,
+                    "Transaction not found",
+                    ErrorCategories.NotFound);
+            }
+
+            // 2. Domain Validation (will be done in MarkAsVoided)
+            try
+            {
+                transaction.MarkAsVoided(reason);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(
+                    "Void validation failed: TransactionId={TransactionId}, Status={Status}, Error={Error}",
+                    transactionId,
+                    transaction.Status,
+                    ex.Message);
+
+                return Result<ContractV1.VoidTransactionResponse>.Failure(
+                    ErrorCodes.InvalidStatus,
+                    ex.Message,
+                    ErrorCategories.Validation);
+            }
+
+            // 3. Get Connector Configuration
+            var connectorConfig = await _connectorConfigRepository.GetByIdAsync(transaction.ConnectorConfigId, ct);
+            if (connectorConfig == null)
+            {
+                return Result<ContractV1.VoidTransactionResponse>.Failure(
+                    ErrorCodes.ConfigurationError,
+                    "Connector configuration not found",
+                    ErrorCategories.SystemError);
+            }
+
+            // 4. Get Void Connector
+            var voidConnector = _connectorRouter.GetVoidConnector(connectorConfig);
+            if (voidConnector == null)
+            {
+                _logger.LogWarning(
+                    "Void connector not available: TransactionId={TransactionId}, Connector={Connector}",
+                    transactionId,
+                    connectorConfig.Connector?.Type);
+
+                return Result<ContractV1.VoidTransactionResponse>.Failure(
+                    ErrorCodes.SystemError,
+                    $"Void operation not supported for connector {connectorConfig.Connector?.Type}",
+                    ErrorCategories.ConnectorError);
+            }
+
+            // 5. Prepare Router Data
+            var voidRequest = new DomainModel.VoidRequest
+            {
+                TransactionId = transactionId.ToString()
+            };
+
+            var routerData = PaymentRouterData<DomainModel.VoidRequest, DomainModel.VoidResponse>.Create(
+                flowId: Guid.NewGuid().ToString(),
+                merchantId: transaction.MerchantId.ToString(),
+                config: connectorConfig,
+                request: voidRequest,
+                authType: new ConnectorAuthType.NoAuth()
+            );
+
+            // 6. Call Bank API
+            _logger.LogInformation(
+                "Calling void connector: TransactionId={TransactionId}, Connector={Connector}",
+                transactionId,
+                connectorConfig.Connector?.Type);
+
+            var voidResult = await voidConnector.ProcessVoidAsync(routerData, ct);
+
+            // 7. Update Transaction based on Bank Response
+            if (voidResult.Response == null || !voidResult.Response.IsSuccess)
+            {
+                var errorMessage = voidResult.Response?.ErrorMessage ?? "Bank void operation failed";
+
+                _logger.LogError(
+                    "Bank void failed: TransactionId={TransactionId}, BankError={Error}",
+                    transactionId,
+                    errorMessage);
+
+                // Revert void status (transaction stays in original status)
+                // Note: We can't easily revert the domain changes, so we'll just not persist them
+                // TODO: Consider using saga pattern or transaction rollback
+
+                return Result<ContractV1.VoidTransactionResponse>.Failure(
+                    ErrorCodes.PaymentFailed,
+                    $"Void operation failed: {errorMessage}",
+                    ErrorCategories.ConnectorError);
+            }
+
+            // 8. Persist (Domain Event will be dispatched)
+            _transactionRepository.Update(transaction);
+            await _dbContext.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Void operation completed successfully: TransactionId={TransactionId}",
+                transactionId);
+
+            // 9. Return Response
+            return Result<ContractV1.VoidTransactionResponse>.Success(new ContractV1.VoidTransactionResponse
+            {
+                TransactionId = transaction.Id.ToString(),
+                Status = "VOIDED",
+                VoidedAt = transaction.VoidedAt,
+                Message = "Transaction voided successfully"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error voiding transaction {TransactionId}", transactionId);
+            return Result<ContractV1.VoidTransactionResponse>.Failure(
+                ErrorCodes.SystemError,
+                ex.Message,
+                ErrorCategories.SystemError);
+        }
+    }
 }

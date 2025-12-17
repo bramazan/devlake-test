@@ -85,4 +85,30 @@ public class PaymentsController : ControllerBase
         
         return Ok(result.Value);
     }
+
+    /// <summary>
+    /// Void/Cancel a transaction before end of day (24 hours)
+    /// </summary>
+    [HttpPost("{id:guid}/void")]
+    [ProducesResponseType(typeof(VoidTransactionResponse), 200)]
+    [ProducesResponseType(typeof(VoidTransactionResponse), 400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> VoidTransaction(Guid id, [FromBody] VoidTransactionRequest request, CancellationToken ct)
+    {
+        var command = new Application.Features.Payments.Commands.VoidTransaction.VoidTransactionCommand(
+            id,
+            request.Reason,
+            request.Metadata);
+
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+
+        return Ok(result.Value);
+    }
 }

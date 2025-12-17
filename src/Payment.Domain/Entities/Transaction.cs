@@ -45,6 +45,10 @@ public class Transaction : BaseEntity, IAggregateRoot
     public string? Xid { get; private set; }
     public string? MdStatus { get; private set; }
     
+    // Void/Cancel Fields
+    public DateTime? VoidedAt { get; private set; }
+    public string? VoidReason { get; private set; }
+    
     // Audit Fields (NO deleted_at for transactions - regulatory compliance)
     public Guid? CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
@@ -231,5 +235,29 @@ public class Transaction : BaseEntity, IAggregateRoot
         Eci = eci;
         Xid = xid;
         MdStatus = mdStatus;
+    }
+    
+    // Void/Cancel Domain Methods
+    
+    /// <summary>
+    /// Marks transaction as voided/cancelled. Can only void Authorized or Completed transactions within 24 hours of creation.
+    /// </summary>
+    /// <param name="reason">Reason for voiding the transaction</param>
+    /// <param name="updatedBy">User who initiated the void operation</param>
+    public void MarkAsVoided(string? reason, Guid? updatedBy = null)
+    {
+        if (Status != TransactionStatus.Authorized && Status != TransactionStatus.Completed)
+            throw new InvalidOperationException($"Cannot void transaction in status {Status}. Only Authorized or Completed transactions can be voided.");
+        
+        var timeSinceCreation = DateTime.UtcNow - CreatedAt;
+        if (timeSinceCreation.TotalHours > 24)
+            throw new InvalidOperationException("Cannot void transaction after EOD (24 hours). Use refund instead.");
+        
+        Status = TransactionStatus.Voided;
+        VoidedAt = DateTime.UtcNow;
+        VoidReason = reason;
+        UpdatedBy = updatedBy;
+        
+        AddDomainEvent(new Events.PaymentVoidedEvent(Id, MerchantId, Amount, Currency, reason));
     }
 }
