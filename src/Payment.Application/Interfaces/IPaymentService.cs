@@ -26,4 +26,10 @@ public interface IPaymentService
         Guid transactionId, 
         string? reason, 
         CancellationToken ct = default);
+    
+    Task<Result<RefundTransactionResponse>> RefundTransactionAsync(
+        Guid transactionId,
+        decimal? amount,
+        string? reason,
+        CancellationToken ct = default);
 }

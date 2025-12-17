@@ -11,6 +11,7 @@ public interface IAppDbContext
     DbSet<InstallmentInfo> InstallmentInfos { get; }
     DbSet<InstallmentOption> InstallmentOptions { get; }
     DbSet<WebhookOutboxMessage> WebhookOutboxMessages { get; }
+    DbSet<Refund> Refunds { get; }
     
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

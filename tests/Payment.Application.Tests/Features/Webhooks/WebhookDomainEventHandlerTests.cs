@@ -103,7 +103,15 @@ public class WebhookDomainEventHandlerTests
         // Arrange
         var transactionId = Guid.NewGuid();
         var merchantId = Guid.NewGuid();
-        var evt = new PaymentRefundedEvent(transactionId, merchantId, 50.00m, "EUR");
+        var evt = new PaymentRefundedEvent(
+            TransactionId: transactionId,
+            RefundId: Guid.NewGuid(),
+            MerchantId: merchantId,
+            Amount: 50.00m,
+            Currency: "EUR",
+            IsFullRefund: false,
+            Reason: "Customer request",
+            OccurredOn: DateTime.UtcNow);
 
         // Act
         await _handler.Handle(evt, CancellationToken.None);
@@ -144,7 +152,15 @@ public class WebhookDomainEventHandlerTests
         var createdEvent = new PaymentCreatedEvent(Guid.NewGuid(), merchantId, 100m, "TRY", "ORD-1");
         var completedEvent = new PaymentCompletedEvent(Guid.NewGuid(), merchantId, 100m, "TRY");
         var failedEvent = new PaymentFailedEvent(Guid.NewGuid(), merchantId, "ERR", "Error");
-        var refundedEvent = new PaymentRefundedEvent(Guid.NewGuid(), merchantId, 50m, "TRY");
+        var refundedEvent = new PaymentRefundedEvent(
+            TransactionId: Guid.NewGuid(),
+            RefundId: Guid.NewGuid(),
+            MerchantId: merchantId,
+            Amount: 50m,
+            Currency: "TRY",
+            IsFullRefund: false,
+            Reason: null,
+            OccurredOn: DateTime.UtcNow);
 
         // Act
         await _handler.Handle(createdEvent, CancellationToken.None);

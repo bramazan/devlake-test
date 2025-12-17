@@ -636,6 +636,80 @@ namespace Payment.Infrastructure.Migrations
                     b.ToTable("merchants", (string)null);
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Refund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("ProviderRefundId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("provider_refund_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_refunds");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_refunds_created_at");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_refunds_status");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_refunds_transaction_id");
+
+                    b.ToTable("refunds", (string)null);
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.RoutingRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -847,6 +921,13 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("three_d_session_id");
 
+                    b.Property<decimal>("TotalRefundedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("total_refunded_amount");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -891,6 +972,10 @@ namespace Payment.Infrastructure.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_transactions_status");
+
+                    b.HasIndex("TotalRefundedAmount")
+                        .HasDatabaseName("idx_transactions_total_refunded")
+                        .HasFilter("total_refunded_amount > 0");
 
                     b.HasIndex("ConnectorConfigId", "CreatedAt")
                         .HasDatabaseName("idx_transactions_connector_date");
@@ -1243,6 +1328,18 @@ namespace Payment.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Refund", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
+                        .WithMany("Refunds")
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_refunds_transactions_transaction_id");
+
+                    b.Navigation("Transaction");
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Transaction", b =>
                 {
                     b.HasOne("Payment.Domain.Entities.Address", "BillingAddress")
@@ -1290,6 +1387,8 @@ namespace Payment.Infrastructure.Migrations
                     b.Navigation("BasketItems");
 
                     b.Navigation("Buyer");
+
+                    b.Navigation("Refunds");
                 });
 #pragma warning restore 612, 618
         }

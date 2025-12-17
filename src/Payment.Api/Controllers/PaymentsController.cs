@@ -111,4 +111,31 @@ public class PaymentsController : ControllerBase
 
         return Ok(result.Value);
     }
+
+    /// <summary>
+    /// Refund a completed transaction (full or partial)
+    /// </summary>
+    [HttpPost("{id:guid}/refund")]
+    [ProducesResponseType(typeof(RefundTransactionResponse), 200)]
+    [ProducesResponseType(typeof(RefundTransactionResponse), 400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> RefundTransaction(Guid id, [FromBody] RefundTransactionRequest request, CancellationToken ct)
+    {
+        var command = new Application.Features.Payments.Commands.RefundTransaction.RefundTransactionCommand(
+            id,
+            request.Amount?.Amount,
+            request.Reason,
+            request.Metadata);
+
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+
+        return Ok(result.Value);
+    }
 }

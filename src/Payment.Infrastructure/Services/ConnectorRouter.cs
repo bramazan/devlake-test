@@ -59,4 +59,11 @@ public class ConnectorRouter : IConnectorRouter
         // TODO: Implement IVoidConnector for each bank connector
         return null;
     }
+
+    public IRefundConnector? GetRefundConnector(ConnectorConfiguration config)
+    {
+        // For now, return null as connector implementations need to implement IRefundConnector
+        // TODO: Implement IRefundConnector for each bank connector
+        return null;
+    }
 }

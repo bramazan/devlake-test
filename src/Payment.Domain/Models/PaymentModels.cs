@@ -67,13 +67,15 @@ public class RefundRequest
     public string TransactionId { get; set; } = string.Empty;
     public decimal Amount { get; set; }
     public string Currency { get; set; } = string.Empty;
+    public string? Reason { get; set; }
 }
 
 public class RefundResponse
 {
-    public bool IsSuccess { get; set; }
+    public bool Success { get; set; }
     public string TransactionId { get; set; } = string.Empty;
-    public string ErrorMessage { get; set; } = string.Empty;
+    public string? ConnectorRefundId { get; set; }
+    public PaymentError? Error { get; set; }
 }
 
 public class VoidRequest

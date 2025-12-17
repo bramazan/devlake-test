@@ -49,6 +49,9 @@ public class Transaction : BaseEntity, IAggregateRoot
     public DateTime? VoidedAt { get; private set; }
     public string? VoidReason { get; private set; }
     
+    // Refund Fields
+    public decimal TotalRefundedAmount { get; private set; } = 0;  // DECIMAL(19,4)
+    
     // Audit Fields (NO deleted_at for transactions - regulatory compliance)
     public Guid? CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
@@ -62,6 +65,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     public Address? BillingAddress { get; private set; }  // Changed from BillingAddress type
     public Address? ShippingAddress { get; private set; } // Changed from ShippingAddress type
     public ICollection<BasketItem> BasketItems { get; private set; } = new List<BasketItem>();
+    public ICollection<Refund> Refunds { get; private set; } = new List<Refund>();
     // public ICollection<TransactionProviderResponse> ProviderResponses { get; private set; } = new List<TransactionProviderResponse>();
     // public TransactionMetadata? Metadata { get; private set; }
     
@@ -260,4 +264,81 @@ public class Transaction : BaseEntity, IAggregateRoot
         
         AddDomainEvent(new Events.PaymentVoidedEvent(Id, MerchantId, Amount, Currency, reason));
     }
+    
+    // Refund Domain Methods
+    
+    /// <summary>
+    /// Adds a refund to the transaction. Validates status, amount, and currency.
+    /// </summary>
+    /// <param name="amount">Amount to refund</param>
+    /// <param name="currency">Currency (must match transaction currency)</param>
+    /// <param name="reason">Reason for refund</param>
+    /// <returns>Created Refund entity</returns>
+    public Refund AddRefund(decimal amount, string currency, string? reason)
+    {
+        if (Status != TransactionStatus.Completed)
+            throw new InvalidOperationException($"Cannot refund transaction in status {Status}");
+        
+        var remainingAmount = Amount - TotalRefundedAmount;
+        if (amount > remainingAmount)
+            throw new InvalidOperationException(
+                $"Refund amount {amount} exceeds remaining amount {remainingAmount}");
+        
+        if (currency != Currency)
+            throw new InvalidOperationException(
+                $"Refund currency {currency} must match transaction currency {Currency}");
+        
+        var refund = new Refund(Id, amount, currency, reason);
+        Refunds.Add(refund);
+        
+        return refund;
+    }
+    
+    /// <summary>
+    /// Marks a refund as completed and updates transaction status and total refunded amount.
+    /// </summary>
+    /// <param name="refundId">ID of the refund to complete</param>
+    /// <param name="refundedAmount">Amount successfully refunded</param>
+    /// <param name="providerRefundId">Provider's refund reference ID</param>
+    public void MarkRefundCompleted(Guid refundId, decimal refundedAmount, string? providerRefundId)
+    {
+        var refund = Refunds.FirstOrDefault(r => r.Id == refundId);
+        if (refund == null)
+            throw new InvalidOperationException($"Refund {refundId} not found");
+        
+        refund.MarkAsCompleted(providerRefundId);
+        TotalRefundedAmount += refundedAmount;
+        
+        // Determine status based on total refunds
+        if (TotalRefundedAmount >= Amount)
+            Status = TransactionStatus.Refunded;
+        else
+            Status = TransactionStatus.PartiallyRefunded;
+        
+        AddDomainEvent(new Events.PaymentRefundedEvent(
+            TransactionId: Id,
+            RefundId: refundId,
+            MerchantId: MerchantId,
+            Amount: refundedAmount,
+            Currency: Currency,
+            IsFullRefund: TotalRefundedAmount >= Amount,
+            Reason: refund.Reason,
+            OccurredOn: DateTime.UtcNow));
+    }
+    
+    /// <summary>
+    /// Marks a refund as failed with error details.
+    /// </summary>
+    /// <param name="refundId">ID of the refund that failed</param>
+    /// <param name="errorCode">Error code from provider</param>
+    /// <param name="errorMessage">Error message from provider</param>
+    public void MarkRefundFailed(Guid refundId, string errorCode, string errorMessage)
+    {
+        var refund = Refunds.FirstOrDefault(r => r.Id == refundId);
+        if (refund == null)
+            throw new InvalidOperationException($"Refund {refundId} not found");
+        
+        refund.MarkAsFailed(errorCode, errorMessage);
+    }
 }
+

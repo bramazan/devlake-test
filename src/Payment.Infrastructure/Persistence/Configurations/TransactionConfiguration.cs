@@ -21,6 +21,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.Currency).HasMaxLength(3).IsRequired();
         builder.Property(t => t.CommissionRate).HasPrecision(8, 4);
         builder.Property(t => t.CommissionAmount).HasPrecision(19, 4);
+        builder.Property(t => t.TotalRefundedAmount).HasPrecision(19, 4).HasDefaultValue(0);
         builder.Property(t => t.ErrorCode).HasMaxLength(50);
         
         // Enums - SCREAMING_SNAKE_CASE conversion
@@ -79,6 +80,11 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
             .HasForeignKey(i => i.TransactionId)
             .OnDelete(DeleteBehavior.Cascade);
         
+        builder.HasMany(t => t.Refunds)
+            .WithOne(r => r.Transaction)
+            .HasForeignKey(r => r.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        
         // Indexes
         builder.HasIndex(t => t.MerchantId);
         builder.HasIndex(t => t.OrderId).IsUnique();
@@ -91,5 +97,8 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
             .HasDatabaseName("idx_transactions_merchant_status_date");
         builder.HasIndex(t => new { t.ConnectorConfigId, t.CreatedAt })
             .HasDatabaseName("idx_transactions_connector_date");
+        builder.HasIndex(t => t.TotalRefundedAmount)
+            .HasFilter("total_refunded_amount > 0")
+            .HasDatabaseName("idx_transactions_total_refunded");
     }
 }
