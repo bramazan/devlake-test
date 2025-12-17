@@ -78,6 +78,22 @@ public class RefundResponse
     public PaymentError? Error { get; set; }
 }
 
+public class CaptureRequest
+{
+    public string ProviderTransactionId { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = string.Empty;
+    public string? Reason { get; set; }
+}
+
+public class CaptureResponse
+{
+    public bool Success { get; set; }
+    public string? ConnectorCaptureId { get; set; }
+    public decimal CapturedAmount { get; set; }
+    public PaymentError? Error { get; set; }
+}
+
 public class VoidRequest
 {
     public string TransactionId { get; set; } = string.Empty;
@@ -89,3 +105,4 @@ public class VoidResponse
     public string TransactionId { get; set; } = string.Empty;
     public string ErrorMessage { get; set; } = string.Empty;
 }
+

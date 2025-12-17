@@ -9,6 +9,7 @@ public enum TransactionStatus
     ThreeDCompleted,    // DB: THREE_D_COMPLETED - 3DS verification successful
     ThreeDFailed,       // DB: THREE_D_FAILED - 3DS verification failed
     Authorized,         // DB: AUTHORIZED
+    PartiallyCaptured,  // DB: PARTIALLY_CAPTURED - Pre-auth partially captured
     Completed,          // DB: COMPLETED
     Failed,             // DB: FAILED
     Refunded,           // DB: REFUNDED

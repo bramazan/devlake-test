@@ -32,4 +32,11 @@ public interface IPaymentService
         decimal? amount,
         string? reason,
         CancellationToken ct = default);
+    
+    Task<Result<CaptureTransactionResponse>> CaptureTransactionAsync(
+        Guid transactionId,
+        decimal? amount,
+        string? currency,
+        string? reason,
+        CancellationToken ct = default);
 }

@@ -53,7 +53,9 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<CommissionRate> CommissionRates => Set<CommissionRate>();
     public DbSet<Payment.Domain.Entities.WebhookOutboxMessage> WebhookOutboxMessages => Set<Payment.Domain.Entities.WebhookOutboxMessage>();
     public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<Capture> Captures => Set<Capture>();
     public DbSet<PaymentSagaState> PaymentSagaStates => Set<PaymentSagaState>();
+
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

@@ -52,6 +52,11 @@ public class Transaction : BaseEntity, IAggregateRoot
     // Refund Fields
     public decimal TotalRefundedAmount { get; private set; } = 0;  // DECIMAL(19,4)
     
+    // Capture Fields (Pre-Auth)
+    public decimal TotalCapturedAmount { get; private set; } = 0;  // DECIMAL(19,4)
+    public DateTime? AuthorizedAt { get; private set; }
+    public DateTime? PreAuthExpiresAt { get; private set; }
+    
     // Audit Fields (NO deleted_at for transactions - regulatory compliance)
     public Guid? CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
@@ -66,6 +71,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     public Address? ShippingAddress { get; private set; } // Changed from ShippingAddress type
     public ICollection<BasketItem> BasketItems { get; private set; } = new List<BasketItem>();
     public ICollection<Refund> Refunds { get; private set; } = new List<Refund>();
+    public ICollection<Capture> Captures { get; private set; } = new List<Capture>();
     // public ICollection<TransactionProviderResponse> ProviderResponses { get; private set; } = new List<TransactionProviderResponse>();
     // public TransactionMetadata? Metadata { get; private set; }
     
@@ -276,7 +282,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// <returns>Created Refund entity</returns>
     public Refund AddRefund(decimal amount, string currency, string? reason)
     {
-        if (Status != TransactionStatus.Completed)
+        if (Status != TransactionStatus.Completed && Status != TransactionStatus.PartiallyRefunded)
             throw new InvalidOperationException($"Cannot refund transaction in status {Status}");
         
         var remainingAmount = Amount - TotalRefundedAmount;
@@ -339,6 +345,137 @@ public class Transaction : BaseEntity, IAggregateRoot
             throw new InvalidOperationException($"Refund {refundId} not found");
         
         refund.MarkAsFailed(errorCode, errorMessage);
+    }
+    
+    // Capture Domain Methods (Pre-Auth)
+    
+    /// <summary>
+    /// Adds a capture to the transaction. Validates status, amount, and currency.
+    /// </summary>
+    /// <param name="amount">Amount to capture</param>
+    /// <param name="currency">Currency (must match transaction currency)</param>
+    /// <param name="reason">Reason for capture (optional)</param>
+    /// <returns>Created Capture entity</returns>
+    public Capture AddCapture(decimal amount, string currency, string? reason)
+    {
+        // Validation: Can only capture authorized or partially captured transactions
+        if (Status != TransactionStatus.Authorized && 
+            Status != TransactionStatus.PartiallyCaptured)
+        {
+            throw new InvalidOperationException(
+                $"Cannot capture transaction in status {Status}");
+        }
+
+        // Validation: Check pre-auth expiration
+        if (PreAuthExpiresAt.HasValue && DateTime.UtcNow > PreAuthExpiresAt.Value)
+        {
+            throw new InvalidOperationException(
+                "Pre-authorization has expired");
+        }
+
+        // Validation: Check remaining amount
+        var remainingAmount = Amount - TotalCapturedAmount;
+        if (amount > remainingAmount)
+        {
+            throw new InvalidOperationException(
+                $"Capture amount {amount} exceeds remaining authorized amount {remainingAmount}");
+        }
+
+        // Validation: Currency matching
+        if (currency != Currency)
+        {
+            throw new InvalidOperationException(
+                $"Capture currency {currency} must match transaction currency {Currency}");
+        }
+
+        // Create new capture entity
+        var capture = new Capture(Id, amount, currency, reason);
+        Captures.Add(capture);
+
+        return capture;
+    }
+
+    /// <summary>
+    /// Marks a capture as completed and updates transaction status and total captured amount.
+    /// </summary>
+    /// <param name="captureId">ID of the capture to complete</param>
+    /// <param name="capturedAmount">Amount successfully captured</param>
+    /// <param name="providerCaptureId">Provider's capture reference ID</param>
+    public void MarkCaptureCompleted(
+        Guid captureId, 
+        decimal capturedAmount, 
+        string? providerCaptureId)
+    {
+        var capture = Captures.FirstOrDefault(c => c.Id == captureId);
+        if (capture == null)
+        {
+            throw new InvalidOperationException(
+                $"Capture {captureId} not found");
+        }
+
+        // Update capture status
+        capture.MarkAsCompleted(providerCaptureId);
+
+        // Update transaction amounts
+        TotalCapturedAmount += capturedAmount;
+
+        // Update transaction status
+        if (TotalCapturedAmount >= Amount)
+        {
+            Status = TransactionStatus.Completed;
+        }
+        else
+        {
+            Status = TransactionStatus.PartiallyCaptured;
+        }
+
+        // Raise domain event
+        AddDomainEvent(new Events.PaymentCapturedEvent(
+            TransactionId: Id,
+            CaptureId: captureId,
+            MerchantId: MerchantId,
+            Amount: capturedAmount,
+            Currency: Currency,
+            IsFullCapture: TotalCapturedAmount >= Amount,
+            Reason: capture.Reason,
+            OccurredOn: DateTime.UtcNow));
+    }
+
+    /// <summary>
+    /// Marks a capture as failed with error details.
+    /// </summary>
+    /// <param name="captureId">ID of the capture that failed</param>
+    /// <param name="errorCode">Error code from provider</param>
+    /// <param name="errorMessage">Error message from provider</param>
+    public void MarkCaptureFailed(Guid captureId, string errorCode, string errorMessage)
+    {
+        var capture = Captures.FirstOrDefault(c => c.Id == captureId);
+        if (capture == null)
+        {
+            throw new InvalidOperationException(
+                $"Capture {captureId} not found");
+        }
+
+        capture.MarkAsFailed(errorCode, errorMessage);
+        
+        // Transaction status remains Authorized or PartiallyCaptured
+        // (we don't change status on failed capture)
+    }
+
+    /// <summary>
+    /// Sets pre-auth expiration for authorized transactions.
+    /// </summary>
+    /// <param name="expirationDays">Number of days until pre-auth expires</param>
+    public void SetPreAuthExpiration(int expirationDays)
+    {
+        if (OperationType != OperationType.PreAuth)
+        {
+            throw new InvalidOperationException(
+                "Can only set expiration for pre-auth transactions");
+        }
+
+        AuthorizedAt = DateTime.UtcNow;
+        PreAuthExpiresAt = DateTime.UtcNow.AddDays(expirationDays);
     }
 }
 

@@ -337,6 +337,67 @@ namespace Payment.Infrastructure.Migrations
                     b.ToTable("buyers", (string)null);
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Capture", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("ErrorCode")
+                        .HasColumnType("text")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("ProviderCaptureId")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_capture_id");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_captures");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_captures_transaction_id");
+
+                    b.ToTable("captures", (string)null);
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Connector", b =>
                 {
                     b.Property<int>("ConnectorId")
@@ -792,6 +853,10 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("numeric(19,4)")
                         .HasColumnName("amount");
 
+                    b.Property<DateTime?>("AuthorizedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("authorized_at");
+
                     b.Property<Guid?>("BillingAddressId")
                         .HasColumnType("uuid")
                         .HasColumnName("billing_address_id");
@@ -895,6 +960,10 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("payment_type");
 
+                    b.Property<DateTime?>("PreAuthExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pre_auth_expires_at");
+
                     b.Property<Guid?>("ShippingAddressId")
                         .HasColumnType("uuid")
                         .HasColumnName("shipping_address_id");
@@ -920,6 +989,10 @@ namespace Payment.Infrastructure.Migrations
                     b.Property<string>("ThreeDSessionId")
                         .HasColumnType("text")
                         .HasColumnName("three_d_session_id");
+
+                    b.Property<decimal>("TotalCapturedAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("total_captured_amount");
 
                     b.Property<decimal>("TotalRefundedAmount")
                         .ValueGeneratedOnAdd()
@@ -1160,6 +1233,18 @@ namespace Payment.Infrastructure.Migrations
                     b.Navigation("Transaction");
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Capture", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
+                        .WithMany("Captures")
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_captures_transactions_transaction_id");
+
+                    b.Navigation("Transaction");
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Connector", b =>
                 {
                     b.HasOne("Payment.Domain.Entities.Bank", "Bank")
@@ -1387,6 +1472,8 @@ namespace Payment.Infrastructure.Migrations
                     b.Navigation("BasketItems");
 
                     b.Navigation("Buyer");
+
+                    b.Navigation("Captures");
 
                     b.Navigation("Refunds");
                 });

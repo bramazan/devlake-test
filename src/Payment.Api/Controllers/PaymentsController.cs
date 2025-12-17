@@ -138,4 +138,32 @@ public class PaymentsController : ControllerBase
 
         return Ok(result.Value);
     }
+
+    /// <summary>
+    /// Capture a pre-authorized transaction (full or partial)
+    /// </summary>
+    [HttpPost("{id:guid}/capture")]
+    [ProducesResponseType(typeof(CaptureTransactionResponse), 200)]
+    [ProducesResponseType(typeof(CaptureTransactionResponse), 400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> CaptureTransaction(Guid id, [FromBody] CaptureTransactionRequest request, CancellationToken ct)
+    {
+        var command = new Application.Features.Payments.Commands.CaptureTransaction.CaptureTransactionCommand(
+            id,
+            request.Amount?.Amount,
+            request.Amount?.Currency,
+            request.Reason,
+            request.Metadata);
+
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+
+        return Ok(result.Value);
+    }
 }

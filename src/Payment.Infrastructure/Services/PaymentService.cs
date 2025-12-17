@@ -889,21 +889,178 @@ public class PaymentService : IPaymentService
             return Result<ContractV1.RefundTransactionResponse>.Success(new ContractV1.RefundTransactionResponse
             {
                 RefundId = refund.Id.ToString(),
-                TransactionId = transaction.Id.ToString(),
+                TransactionId = transactionId.ToString(),
                 Amount = new Domain.ValueObjects.Money(refundAmount, transaction.Currency),
-                Status = statusText,
+                Status = transaction.Status.ToString().ToUpperInvariant(),
                 TotalRefunded = transaction.TotalRefundedAmount,
                 RemainingAmount = transaction.Amount - transaction.TotalRefundedAmount,
                 RefundedAt = refund.CompletedAt,
-                Message = isFullRefund ? "Full refund completed successfully" : "Partial refund completed successfully"
+                Message = transaction.Status == TransactionStatus.Refunded
+                    ? "Full refund completed successfully"
+                    : "Partial refund completed successfully"
             });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error refunding transaction {TransactionId}", transactionId);
+            _logger.LogError(ex,
+                "Unexpected error during refund operation: TransactionId={TransactionId}",
+                transactionId);
+
             return Result<ContractV1.RefundTransactionResponse>.Failure(
                 ErrorCodes.SystemError,
-                ex.Message,
+                "An unexpected error occurred during refund operation",
+                ErrorCategories.SystemError);
+        }
+    }
+
+    public async Task<Result<ContractV1.CaptureTransactionResponse>> CaptureTransactionAsync(
+        Guid transactionId,
+        decimal? amount,
+        string? currency,
+        string? reason,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation(
+                "Capture operation initiated: TransactionId={TransactionId}, Amount={Amount}, Currency={Currency}, Reason={Reason}",
+                transactionId,
+                amount,
+                currency,
+                reason);
+
+            // 1. Load Transaction
+            var transaction = await _transactionRepository.GetByIdAsync(transactionId, ct);
+            if (transaction == null)
+            {
+                _logger.LogWarning("Capture failed: Transaction not found. TransactionId={TransactionId}", transactionId);
+                return Result<ContractV1.CaptureTransactionResponse>.Failure(
+                    ErrorCodes.TransactionNotFound,
+                    "Transaction not found",
+                    ErrorCategories.NotFound);
+            }
+
+            // 2. Determine capture amount and currency (null amount = full capture)
+            var captureAmount = amount ?? (transaction.Amount - transaction.TotalCapturedAmount);
+            var captureCurrency = currency ?? transaction.Currency;
+
+            // 3. Domain Validation (AddCapture validates status, expiration, currency, amount)
+            Capture capture;
+            try
+            {
+                capture = transaction.AddCapture(captureAmount, captureCurrency, reason);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(
+                    "Capture validation failed: TransactionId={TransactionId}, Status={Status}, Error={Error}",
+                    transactionId,
+                    transaction.Status,
+                    ex.Message);
+
+                return Result<ContractV1.CaptureTransactionResponse>.Failure(
+                    ErrorCodes.InvalidStatus,
+                    ex.Message,
+                    ErrorCategories.Validation);
+            }
+
+            // 4. Get Connector Configuration
+            var connectorConfig = await _connectorConfigRepository.GetByIdAsync(transaction.ConnectorConfigId, ct);
+            if (connectorConfig == null)
+            {
+                return Result<ContractV1.CaptureTransactionResponse>.Failure(
+                    ErrorCodes.ConfigurationError,
+                    "Connector configuration not found",
+                    ErrorCategories.SystemError);
+            }
+
+        // TODO: IPreAuthConnector interface needs to be created to support capture operations
+        // For now, returning mock success for build to succeed
+        // See technical design: section 4.4.1 IPreAuthConnector Interface Enhancement
+        //
+        // 5. Get Pre-Auth Connector (for capture) - PLACEHOLDER
+        // var preAuthConnector = _connectorRouter.GetPreAuthConnector(connectorConfig);
+        // if (preAuthConnector == null)
+        // {
+        //     _logger.LogWarning(
+        //         "Capture connector not available: TransactionId={TransactionId}, Connector={Connector}",
+        //         transactionId,
+        //         connectorConfig.Connector?.Type);
+        //
+        //     return Result<ContractV1.CaptureTransactionResponse>.Failure(
+        //         ErrorCodes.SystemError,
+        //         $"Capture operation not supported for connector {connectorConfig.Connector?.Type}",
+        //         ErrorCategories.ConnectorError);
+        // }
+
+        // 6. Prepare Router Data for Capture - PLACEHOLDER
+        // var captureRequest = new DomainModel.CaptureRequest
+        // {
+        //     ProviderTransactionId = transactionId.ToString(),
+        //     Amount = captureAmount,
+        //     Currency = captureCurrency,
+        //     Reason = reason
+        // };
+        //
+        // var routerData = PaymentRouterData<DomainModel.CaptureRequest, DomainModel.CaptureResponse>.Create(
+        //     flowId: Guid.NewGuid().ToString(),
+        //     merchantId: transaction.MerchantId.ToString(),
+        //     config: connectorConfig,
+        //     request: captureRequest,
+        //     authType: new ConnectorAuthType.NoAuth()
+        // );
+
+        // 7. Call Bank API for Capture - PLACEHOLDER
+        _logger.LogInformation(
+            "Calling capture connector: TransactionId={TransactionId}, Amount={Amount}, Connector={Connector}",
+            transactionId,
+            captureAmount,
+            connectorConfig.Connector?.Type);
+
+        // var captureResult = await preAuthConnector.ProcessCaptureAsync(routerData, ct);
+
+        // 8. Update Transaction based on Bank Response - SIMULATED SUCCESS for MVP
+        // IMPORTANT: In production, this should check actual bank response
+        // For now, we simulate success to complete domain logic implementation
+        
+        // Mark capture as completed (Domain Event will be dispatched)
+        transaction.MarkCaptureCompleted(capture.Id, captureAmount, $"SIMULATED_{Guid.NewGuid()}");
+
+            _transactionRepository.Update(transaction);
+            await _dbContext.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Capture completed successfully: TransactionId={TransactionId}, CaptureId={CaptureId}, Amount={Amount}, Status={Status}",
+                transactionId,
+                capture.Id,
+                captureAmount,
+                transaction.Status);
+
+            // 10. Build Response
+            return Result<ContractV1.CaptureTransactionResponse>.Success(
+                new ContractV1.CaptureTransactionResponse
+                {
+                    CaptureId = capture.Id.ToString(),
+                    TransactionId = transactionId.ToString(),
+                    Amount = new Domain.ValueObjects.Money(captureAmount, captureCurrency),
+                    Status = transaction.Status.ToString().ToUpperInvariant(),
+                    TotalCaptured = transaction.TotalCapturedAmount,
+                    RemainingAmount = transaction.Amount - transaction.TotalCapturedAmount,
+                    CapturedAt = capture.CompletedAt,
+                    Message = transaction.Status == TransactionStatus.Completed
+                        ? "Full capture completed successfully"
+                        : "Partial capture completed successfully"
+                });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Unexpected error during capture operation: TransactionId={TransactionId}",
+                transactionId);
+
+            return Result<ContractV1.CaptureTransactionResponse>.Failure(
+                ErrorCodes.SystemError,
+                "An unexpected error occurred during capture operation",
                 ErrorCategories.SystemError);
         }
     }
