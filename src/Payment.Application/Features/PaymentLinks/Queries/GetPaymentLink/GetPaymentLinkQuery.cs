@@ -37,7 +37,10 @@ public class GetPaymentLinkQueryHandler : IRequestHandler<GetPaymentLinkQuery, R
             link.LinkToken,
             paymentUrl,
             link.ExpiryDate,
-            link.Status
+            link.Status,
+            link.Amount,
+            link.Currency,
+            link.Description
         ));
     }
 }

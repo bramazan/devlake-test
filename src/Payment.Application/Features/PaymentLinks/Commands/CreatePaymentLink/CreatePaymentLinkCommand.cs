@@ -21,5 +21,8 @@ public record CreatePaymentLinkDto(
     string LinkToken,
     string PaymentUrl,
     DateTime? ExpiryDate,
-    PaymentLinkStatus Status
+    PaymentLinkStatus Status,
+    decimal Amount,
+    string Currency,
+    string Description
 );

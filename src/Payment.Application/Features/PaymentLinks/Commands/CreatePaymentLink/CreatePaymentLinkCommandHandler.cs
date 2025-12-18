@@ -47,7 +47,10 @@ public class CreatePaymentLinkCommandHandler : IRequestHandler<CreatePaymentLink
             paymentLink.LinkToken,
             paymentUrl,
             paymentLink.ExpiryDate,
-            paymentLink.Status
+            paymentLink.Status,
+            paymentLink.Amount,
+            paymentLink.Currency,
+            paymentLink.Description
         ));
     }
 }

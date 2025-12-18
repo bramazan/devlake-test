@@ -165,6 +165,10 @@ try
     }
 
     app.UseHttpsRedirection();
+    app.UseStaticFiles(); // Add Static Files for CSS/JS
+
+    app.MapControllers();
+    app.MapRazorPages(); // Map Razor Pages
 
     // Test endpoints
     app.MapGet("/error-test", () =>

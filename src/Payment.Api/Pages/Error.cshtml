@@ -1,0 +1,17 @@
+@page
+@model Payment.Api.Pages.ErrorModel
+@{
+    ViewData["Title"] = "Hata";
+}
+
+<div class="card error-card">
+    <div class="icon-circle error-icon">
+        <span>!</span>
+    </div>
+    <h1>Ödeme Hatası</h1>
+    <p>@(ViewData["Message"] ?? "İşlem sırasında bir hata oluştu veya link geçersiz.")</p>
+    
+    <div class="actions">
+        <a href="/" class="btn btn-secondary">Ana Sayfaya Dön</a>
+    </div>
+</div>

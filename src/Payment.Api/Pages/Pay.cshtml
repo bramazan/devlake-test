@@ -1,0 +1,127 @@
+@page "{token}"
+@model Payment.Api.Pages.PayModel
+@{
+    ViewData["Title"] = "Ödeme Yap";
+}
+
+<div class="card payment-card">
+    <div class="header">
+        <h1>@Model.Link.Description</h1>
+        <p class="amount">@Model.Link.Amount.ToString("N2") @Model.Link.Currency</p>
+        <p class="merchant">Satıcı: @Model.MerchantName (Demo)</p>
+    </div>
+
+    <form id="payment-form">
+        <input type="hidden" id="token" value="@Model.Link.LinkToken" />
+        
+        <div class="form-group">
+            <label>Kart Sahibi</label>
+            <input type="text" id="cardHolder" placeholder="Ad Soyad" required />
+        </div>
+
+        <div class="form-group">
+            <label>Kart Numarası</label>
+            <input type="text" id="cardNumber" placeholder="0000 0000 0000 0000" maxlength="19" required />
+        </div>
+
+        <div class="form-row">
+            <div class="form-group col">
+                <label>Ay / Yıl</label>
+                <div class="expiry-inputs">
+                    <input type="text" id="expMonth" placeholder="MM" maxlength="2" required />
+                    <span>/</span>
+                    <input type="text" id="expYear" placeholder="YY" maxlength="2" required />
+                </div>
+            </div>
+            <div class="form-group col">
+                <label>CVC</label>
+                <input type="text" id="cvc" placeholder="***" maxlength="3" required />
+            </div>
+        </div>
+
+        <button type="submit" id="pay-btn" class="btn btn-primary">
+            <span id="btn-text">@Model.Link.Amount.ToString("N2") @Model.Link.Currency Öde</span>
+            <span id="btn-spinner" class="spinner" style="display:none;"></span>
+        </button>
+        
+        <div id="error-msg" class="alert alert-danger" style="display:none;"></div>
+    </form>
+    
+    <div class="footer">
+        <p><small>🔒 Secure Payment by Ödeal</small></p>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('payment-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('pay-btn');
+            const btnText = document.getElementById('btn-text');
+            const spinner = document.getElementById('btn-spinner');
+            const errorDiv = document.getElementById('error-msg');
+            
+            // UI Reset
+            btn.disabled = true;
+            btnText.style.display = 'none';
+            spinner.style.display = 'inline-block';
+            errorDiv.style.display = 'none';
+
+            const token = document.getElementById('token').value;
+            
+            const payload = {
+                cardHolderName: document.getElementById('cardHolder').value,
+                cardNumber: document.getElementById('cardNumber').value.replace(/\s/g, ''),
+                expireMonth: document.getElementById('expMonth').value,
+                expireYear: '20' + document.getElementById('expYear').value,
+                cvc: document.getElementById('cvc').value,
+                amount: @Model.Link.Amount, // Use server value for safety
+                currency: '@Model.Link.Currency',
+                referenceNumber: 'REF-' + Date.now(),
+                installment: 1
+            };
+
+            try {
+                // Post to API Payment Endpoint
+                // Since this is a Pay By Link, we might need a specific endpoint to consume the LINK token
+                // But for now, assuming standard payment using card data. 
+                // Ideally, backend should validate Link Token again or use it as 'OrderId'.
+                
+                // Note: Real world scenario => We should probably have an endpoint that accepts LinkToken + Card Data 
+                // OR use the generic payment endpoint but validate amount match? 
+                // For simplicity MVP: Use generic /v1/payments
+                
+                const response = await fetch('/api/v1/payments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+
+                if (response.ok) {
+                    if (data.status === 'RequiresAction' || data.status === '3DRequired') {
+                         window.location.href = data.redirectUrl; // 3D Secure
+                    } else {
+                         window.location.href = '/pay/success?ref=' + data.paymentId;
+                    }
+                } else {
+                    throw new Error(data.message || 'Ödeme başarısız.');
+                }
+                
+            } catch (err) {
+                errorDiv.innerText = err.message;
+                errorDiv.style.display = 'block';
+                btn.disabled = false;
+                btnText.style.display = 'inline-block';
+                spinner.style.display = 'none';
+            }
+        });
+        
+        // Simple input formatters
+        document.getElementById('cardNumber').addEventListener('input', function (e) {
+            this.value = this.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+        });
+    </script>
+}

@@ -1,0 +1,13 @@
+@page
+@{
+    ViewData["Title"] = "Ödeme Başarılı";
+}
+
+<div class="card success-card">
+    <div class="icon-circle success-icon">
+        <span>✓</span>
+    </div>
+    <h1>Ödeme Başarılı!</h1>
+    <p>Ödemeniz güvenli bir şekilde alındı.</p>
+    <p class="small-text">Referans No: <span id="ref-no">@Request.Query["ref"]</span></p>
+</div>
