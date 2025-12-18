@@ -27,7 +27,9 @@ public class HealthCheckTests : IClassFixture<WebApplicationFactory<Program>>
                     ["RabbitMQ:HostName"] = "localhost",
                     ["RabbitMQ:Port"] = "5672",
                     ["RabbitMQ:UserName"] = "guest",
-                    ["RabbitMQ:Password"] = "guest"
+                    ["RabbitMQ:Password"] = "guest",
+                    ["HealthChecksUI:UseInMemoryStorage"] = "true",
+                    ["HealthChecksUI:Enable"] = "false"
                 }!);
             });
             

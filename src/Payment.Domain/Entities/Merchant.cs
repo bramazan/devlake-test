@@ -19,11 +19,17 @@ public class Merchant : BaseEntity, IAggregateRoot
     public string? Settings { get; private set; }
     public bool IsActive { get; private set; }
     
+    // Recursive Hierarchy
+    public Guid? ParentId { get; private set; }
+    public virtual Merchant? Parent { get; private set; }
+    public virtual ICollection<Merchant> SubMerchants { get; private set; } = new List<Merchant>();
+    public virtual ICollection<SplitRule> SplitRules { get; private set; } = new List<SplitRule>();
+
 #pragma warning disable CS8618
     private Merchant() { } // For EF Core
 #pragma warning restore CS8618
 
-    public Merchant(string name, string taxId, string mcc, string email, string contactPhone, AddressInfo address, bool isMarketplace, string? url = null, string? settings = null)
+    public Merchant(string name, string taxId, string mcc, string email, string contactPhone, AddressInfo address, bool isMarketplace, string? url = null, string? settings = null, Guid? parentId = null)
     {
         Name = name;
         TaxId = taxId;
@@ -34,6 +40,7 @@ public class Merchant : BaseEntity, IAggregateRoot
         IsMarketplace = isMarketplace;
         Url = url;
         Settings = settings;
+        ParentId = parentId;
         Status = MerchantStatus.Active;
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
@@ -55,6 +62,39 @@ public class Merchant : BaseEntity, IAggregateRoot
     public void ChangeStatus(MerchantStatus status)
     {
         Status = status;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void SetParent(Guid? parentId)
+    {
+        ParentId = parentId;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AddSplitRule(SplitRule rule)
+    {
+        SplitRules.Add(rule);
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public void ClearSplitRules()
+    {
+        SplitRules.Clear();
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void Anonymize()
+    {
+        var suffix = Guid.NewGuid().ToString()[..8];
+        Name = "Deleted Merchant";
+        TaxId = "0000000000";
+        Email = $"deleted_{suffix}@privacy.com";
+        ContactPhone = "0000000000";
+        Address = new AddressInfo("Deleted", "Deleted", "Deleted", "Deleted", "Deleted");
+        Url = null;
+        Settings = null;
+        IsActive = false;
+        Status = MerchantStatus.Passive; // Assuming Passive or Terminated
         UpdatedAt = DateTime.UtcNow;
     }
 }

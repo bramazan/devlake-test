@@ -13,6 +13,11 @@ public interface IAppDbContext
     DbSet<WebhookOutboxMessage> WebhookOutboxMessages { get; }
     DbSet<Refund> Refunds { get; }
     DbSet<Capture> Captures { get; }
+    DbSet<Settlement> Settlements { get; }
+    DbSet<SettlementItem> SettlementItems { get; }
+    DbSet<CommissionRate> CommissionRates { get; }
+    DbSet<TransactionSplit> TransactionSplits { get; }
+    DbSet<DeadLetterMessage> DeadLetterMessages { get; }
     
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -22,52 +22,6 @@ namespace Payment.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("CommissionRate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("BankCode")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("bank_code");
-
-                    b.Property<string>("CardAssociation")
-                        .HasColumnType("text")
-                        .HasColumnName("card_association");
-
-                    b.Property<string>("CardType")
-                        .HasColumnType("text")
-                        .HasColumnName("card_type");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<decimal>("FixedFee")
-                        .HasColumnType("numeric")
-                        .HasColumnName("fixed_fee");
-
-                    b.Property<int>("Installment")
-                        .HasColumnType("integer")
-                        .HasColumnName("installment");
-
-                    b.Property<decimal>("Rate")
-                        .HasColumnType("numeric")
-                        .HasColumnName("rate");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id")
-                        .HasName("pk_commission_rates");
-
-                    b.ToTable("commission_rates", (string)null);
-                });
-
             modelBuilder.Entity("Payment.Domain.Entities.Address", b =>
                 {
                     b.Property<Guid>("Id")
@@ -413,6 +367,63 @@ namespace Payment.Infrastructure.Migrations
                     b.ToTable("captures", (string)null);
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.CommissionRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BankCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("bank_code");
+
+                    b.Property<string>("CardAssociation")
+                        .HasColumnType("text")
+                        .HasColumnName("card_association");
+
+                    b.Property<string>("CardType")
+                        .HasColumnType("text")
+                        .HasColumnName("card_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("FixedFee")
+                        .HasColumnType("numeric")
+                        .HasColumnName("fixed_fee");
+
+                    b.Property<int>("Installment")
+                        .HasColumnType("integer")
+                        .HasColumnName("installment");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<Guid?>("MerchantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merchant_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric")
+                        .HasColumnName("rate");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_commission_rates");
+
+                    b.HasIndex("MerchantId")
+                        .HasDatabaseName("ix_commission_rates_merchant_id");
+
+                    b.ToTable("commission_rates", (string)null);
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Connector", b =>
                 {
                     b.Property<int>("ConnectorId")
@@ -524,6 +535,92 @@ namespace Payment.Infrastructure.Migrations
                         .HasDatabaseName("ix_connector_configurations_connector_id_name");
 
                     b.ToTable("connector_configurations", (string)null);
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.DeadLetterMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorMessage")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTime>("FailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at");
+
+                    b.Property<string>("MessageBody")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message_body");
+
+                    b.Property<string>("MessageType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("message_type");
+
+                    b.Property<string>("QueueName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("queue_name");
+
+                    b.Property<DateTime?>("RetriedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retried_at");
+
+                    b.Property<string>("RetriedBy")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("retried_by");
+
+                    b.Property<int>("RetryCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("retry_count");
+
+                    b.Property<string>("StackTrace")
+                        .HasColumnType("text")
+                        .HasColumnName("stack_trace");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dead_letter_messages");
+
+                    b.HasIndex("FailedAt")
+                        .IsDescending()
+                        .HasDatabaseName("idx_dlq_failed_at");
+
+                    b.HasIndex("QueueName")
+                        .HasDatabaseName("idx_dlq_queue_name");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("idx_dlq_status");
+
+                    b.HasIndex("QueueName", "Status", "FailedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("idx_dlq_composite");
+
+                    b.ToTable("dead_letter_messages", (string)null);
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.InstallmentInfo", b =>
@@ -675,6 +772,10 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(250)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
                     b.Property<string>("PreferredBankCode")
                         .HasColumnType("text")
                         .HasColumnName("preferred_bank_code");
@@ -704,6 +805,9 @@ namespace Payment.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_merchants");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_merchants_parent_id");
 
                     b.HasIndex("TaxId")
                         .IsUnique()
@@ -856,6 +960,177 @@ namespace Payment.Infrastructure.Migrations
                     b.ToTable("routing_rules", (string)null);
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CalculatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("calculated_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("gross_amount");
+
+                    b.Property<Guid>("MerchantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merchant_id");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("net_amount");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("period_end");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("period_start");
+
+                    b.Property<DateOnly>("SettlementDate")
+                        .HasColumnType("date")
+                        .HasColumnName("settlement_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TotalCommission")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total_commission");
+
+                    b.Property<decimal>("TotalFixedFees")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total_fixed_fees");
+
+                    b.Property<int>("TotalRefunds")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_refunds");
+
+                    b.Property<int>("TotalTransactions")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_transactions");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlements");
+
+                    b.HasIndex("MerchantId")
+                        .HasDatabaseName("ix_settlements_merchant_id");
+
+                    b.HasIndex("SettlementDate")
+                        .HasDatabaseName("ix_settlements_settlement_date");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_settlements_status");
+
+                    b.HasIndex("PeriodStart", "PeriodEnd")
+                        .HasDatabaseName("ix_settlements_period_start_period_end");
+
+                    b.HasIndex("MerchantId", "PeriodStart", "PeriodEnd", "Currency")
+                        .IsUnique()
+                        .HasDatabaseName("ix_settlements_merchant_id_period_start_period_end_currency");
+
+                    b.ToTable("settlements", (string)null);
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.SettlementItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("commission_amount");
+
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("commission_rate");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("FixedFee")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("fixed_fee");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("gross_amount");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("item_type");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("net_amount");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settlement_id");
+
+                    b.Property<DateOnly>("TransactionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("transaction_date");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settlement_items");
+
+                    b.HasIndex("SettlementId")
+                        .HasDatabaseName("ix_settlement_items_settlement_id");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_settlement_items_transaction_id");
+
+                    b.HasIndex("SettlementId", "TransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_settlement_items_settlement_id_transaction_id");
+
+                    b.ToTable("settlement_items", (string)null);
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Transaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -879,6 +1154,18 @@ namespace Payment.Infrastructure.Migrations
                     b.Property<Guid?>("BuyerId")
                         .HasColumnType("uuid")
                         .HasColumnName("buyer_id");
+
+                    b.Property<string>("CardBrand")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("card_brand");
+
+                    b.Property<string>("CardHolderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("card_holder_name");
 
                     b.Property<Guid?>("CardId")
                         .HasColumnType("uuid")
@@ -942,6 +1229,12 @@ namespace Payment.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("ledger_transaction_id");
+
+                    b.Property<string>("MaskedCardNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("masked_card_number");
 
                     b.Property<string>("MdStatus")
                         .HasColumnType("text")
@@ -1084,6 +1377,46 @@ namespace Payment.Infrastructure.Migrations
                         .HasDatabaseName("idx_transactions_merchant_status_date");
 
                     b.ToTable("transactions", (string)null);
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.TransactionSplit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("PlatformAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("platform_amount");
+
+                    b.Property<decimal>("RemainingAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("remaining_amount");
+
+                    b.Property<decimal>("SubMerchantAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("sub_merchant_amount");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transaction_splits");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_transaction_splits_transaction_id");
+
+                    b.ToTable("TransactionSplits", (string)null);
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.WebhookOutboxMessage", b =>
@@ -1272,6 +1605,16 @@ namespace Payment.Infrastructure.Migrations
                     b.Navigation("Transaction");
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.CommissionRate", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Merchant", "Merchant")
+                        .WithMany()
+                        .HasForeignKey("MerchantId")
+                        .HasConstraintName("fk_commission_rates_merchants_merchant_id");
+
+                    b.Navigation("Merchant");
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Connector", b =>
                 {
                     b.HasOne("Payment.Domain.Entities.Bank", "Bank")
@@ -1391,6 +1734,12 @@ namespace Payment.Infrastructure.Migrations
 
             modelBuilder.Entity("Payment.Domain.Entities.Merchant", b =>
                 {
+                    b.HasOne("Payment.Domain.Entities.Merchant", "Parent")
+                        .WithMany("SubMerchants")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_merchants_merchants_parent_id");
+
                     b.OwnsOne("Payment.Domain.ValueObjects.AddressInfo", "Address", b1 =>
                         {
                             b1.Property<Guid>("MerchantId")
@@ -1436,8 +1785,54 @@ namespace Payment.Infrastructure.Migrations
                                 .HasConstraintName("fk_merchants_merchants_id");
                         });
 
+                    b.OwnsMany("Payment.Domain.ValueObjects.SplitRule", "SplitRules", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<decimal>("FixedAmount")
+                                .HasColumnType("decimal(18,2)")
+                                .HasColumnName("fixed_amount");
+
+                            b1.Property<Guid>("MerchantId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("merchant_id");
+
+                            b1.Property<decimal>("Percentage")
+                                .HasColumnType("decimal(18,2)")
+                                .HasColumnName("percentage");
+
+                            b1.Property<string>("ReceiverRole")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("receiver_role");
+
+                            b1.Property<int>("Type")
+                                .HasColumnType("integer")
+                                .HasColumnName("type");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_split_rules");
+
+                            b1.HasIndex("MerchantId")
+                                .HasDatabaseName("ix_split_rules_merchant_id");
+
+                            b1.ToTable("SplitRules", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("MerchantId")
+                                .HasConstraintName("fk_split_rules_merchants_merchant_id");
+                        });
+
                     b.Navigation("Address")
                         .IsRequired();
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("SplitRules");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.Refund", b =>
@@ -1448,6 +1843,39 @@ namespace Payment.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_refunds_transactions_transaction_id");
+
+                    b.Navigation("Transaction");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.Settlement", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Merchant", "Merchant")
+                        .WithMany()
+                        .HasForeignKey("MerchantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlements_merchants_merchant_id");
+
+                    b.Navigation("Merchant");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.SettlementItem", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Settlement", "Settlement")
+                        .WithMany("Items")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_items_settlements_settlement_id");
+
+                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_settlement_items_transactions_transaction_id");
+
+                    b.Navigation("Settlement");
 
                     b.Navigation("Transaction");
                 });
@@ -1492,6 +1920,16 @@ namespace Payment.Infrastructure.Migrations
             modelBuilder.Entity("Payment.Domain.Entities.InstallmentInfo", b =>
                 {
                     b.Navigation("InstallmentOptions");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.Merchant", b =>
+                {
+                    b.Navigation("SubMerchants");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.Settlement", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.Transaction", b =>

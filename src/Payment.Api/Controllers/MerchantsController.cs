@@ -2,10 +2,13 @@ using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Application.Features.Merchants.Commands.CreateMerchant;
+using Payment.Application.Features.Merchants.Commands.CreateSubMerchant;
 using Payment.Application.Features.Merchants.Commands.DeleteMerchant;
 using Payment.Application.Features.Merchants.Commands.UpdateMerchant;
 using Payment.Application.Features.Merchants.Queries.GetMerchantById;
 using Payment.Application.Features.Merchants.Queries.GetMerchants;
+using Payment.Application.Features.Merchants.Queries.GetMerchants;
+using Payment.Application.Features.Merchants.Commands.UpdateSplitRules;
 using Payment.Contract.V1.Merchants;
 
 namespace Payment.Api.Controllers;
@@ -36,6 +39,20 @@ public class MerchantsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
     }
 
+    [HttpPost("{id}/sub-merchants")]
+    public async Task<IActionResult> CreateSubMerchant(Guid id, [FromBody] CreateSubMerchantRequest request)
+    {
+        var command = new CreateSubMerchantCommand(id, request);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(result.Error);
+        }
+
+        return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
+    }
+
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateMerchantRequest request)
     {
@@ -46,6 +63,20 @@ public class MerchantsController : ControllerBase
         }
 
         var command = new UpdateMerchantCommand(request);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(result.Error);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [HttpPut("{id}/split-rules")]
+    public async Task<IActionResult> UpdateSplitRules(Guid id, [FromBody] UpdateSplitRulesRequest request)
+    {
+        var command = new UpdateSplitRulesCommand(id, request);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

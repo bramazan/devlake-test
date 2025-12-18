@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Payment.Domain.Common;
 using Xunit;
 using Payment.Application.Interfaces;
+using Payment.Domain.Enums;
 
 namespace Payment.Infrastructure.Tests.Services.Ledger;
 
@@ -41,10 +42,22 @@ public class LedgerServiceTests
         var ledgerTxId = "L-12345";
         
         var transaction = new Transaction(
-            Guid.NewGuid(), Guid.NewGuid(), "ORD-1", amount, currency,
-            Domain.Enums.OperationType.Sale, Domain.Enums.PaymentType.Non3D,
-            Domain.Enums.PaymentMethod.CreditCard, 1);
-
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "ORDER-123",
+            100,
+            "TRY",
+            OperationType.Sale,
+            PaymentType.Non3D,
+            PaymentMethod.CreditCard,
+            1,
+            null,
+            null,
+            null,
+            "411111******1111",
+            "Visa",
+            "John Doe"
+        );
         _transactionRepositoryMock.Setup(r => r.GetByIdAsync(transactionId, default))
             .ReturnsAsync(transaction);
             
@@ -74,9 +87,22 @@ public class LedgerServiceTests
         var ledgerTxId = "L-REF-1";
         
         var transaction = new Transaction(
-            Guid.NewGuid(), Guid.NewGuid(), "ORD-1", 100.00m, currency,
-            Domain.Enums.OperationType.Sale, Domain.Enums.PaymentType.Non3D,
-            Domain.Enums.PaymentMethod.CreditCard, 1);
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "ORD-1",
+            100.00m,
+            currency,
+            OperationType.Sale,
+            PaymentType.Non3D,
+            PaymentMethod.CreditCard,
+            1,
+            null,
+            null,
+            null,
+            "411111******1111",
+            "Visa",
+            "John Doe"
+        );
 
         _transactionRepositoryMock.Setup(r => r.GetByIdAsync(transactionId, default))
             .ReturnsAsync(transaction);

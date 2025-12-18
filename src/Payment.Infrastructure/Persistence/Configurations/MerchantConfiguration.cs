@@ -62,6 +62,11 @@ public class MerchantConfiguration : IEntityTypeConfiguration<Merchant>
         builder.Property(x => x.IsMarketplace)
             .IsRequired();
 
+        builder.HasOne(x => x.Parent)
+            .WithMany(x => x.SubMerchants)
+            .HasForeignKey(x => x.ParentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(x => x.Status)
             .IsRequired();
 

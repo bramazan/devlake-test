@@ -186,9 +186,22 @@ public class ReconciliationServiceTests
     private Transaction CreateTransaction(Guid id, decimal amount, string? ledgerTxId)
     {
         var transaction = new Transaction(
-            Guid.NewGuid(), Guid.NewGuid(), "ORD-1", amount, "TRY",
-            OperationType.Sale, PaymentType.Non3D,
-            PaymentMethod.CreditCard, 1);
+            Guid.NewGuid(), // merchantId
+            Guid.NewGuid(), // customerId
+            "ORD-1", // orderId
+            amount, // amount
+            "TRY", // currency
+            OperationType.Sale, // operationType
+            PaymentType.Non3D, // paymentType
+            PaymentMethod.CreditCard, // paymentMethod
+            1, // installmentCount
+            null, // cardType
+            null, // cardAssociation
+            null, // cardBank
+            "411111******1111", // maskedCardNumber
+            "Visa", // cardBrand
+            "John Doe" // cardHolderName
+        );
 
         // Use reflection to set private properties for testing
         var idProperty = typeof(BaseEntity).GetProperty("Id");

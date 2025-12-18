@@ -16,5 +16,6 @@ public record MerchantResponse(
     int Status,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime? UpdatedAt
+    DateTime? UpdatedAt,
+    Guid? ParentId = null
 );

@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Api.Infrastructure;
 using Payment.Api.Infrastructure.Middleware;
+using Payment.Application.Options;
 using StackExchange.Redis;
 using Payment.Application.Features.Installments.Queries;
 using Payment.Infrastructure;
@@ -11,6 +12,7 @@ using Scalar.AspNetCore;
 using Serilog;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Payment.Api.Infrastructure.HealthChecks;
 
 // Create bootstrap logger for startup logging
 Log.Logger = LoggingConfiguration.CreateBootstrapLogger();
@@ -66,7 +68,27 @@ try
         .AddRabbitMQ(
             sp => new RabbitMQ.Client.ConnectionFactory { Uri = new Uri(rabbitConnectionString) }.CreateConnectionAsync().GetAwaiter().GetResult(),
             name: "rabbitmq",
-            tags: new[] { "ready", "messaging" });
+            tags: new[] { "ready", "messaging" })
+        .AddCheck<ConnectorHealthCheck>("connectors", tags: new[] { "ready", "connectors" });
+
+    // Health Checks UI
+    if (builder.Configuration.GetValue<bool>("HealthChecksUI:Enable", true))
+    {
+        var healthChecksUI = builder.Services.AddHealthChecksUI(setup =>
+        {
+            setup.SetEvaluationTimeInSeconds(30);
+            setup.MaximumHistoryEntriesPerEndpoint(50);
+        });
+
+        if (builder.Configuration.GetValue<bool>("HealthChecksUI:UseInMemoryStorage"))
+        {
+            healthChecksUI.AddInMemoryStorage();
+        }
+        else
+        {
+            healthChecksUI.AddPostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection")!);
+        }
+    }
 
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
@@ -110,6 +132,9 @@ try
 
     builder.Services.AddMemoryCache();
 
+    // Rate Limiting Configuration
+    builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection(RateLimitOptions.SectionName));
+
     builder.Services.AddControllers();
 
     builder.Services.AddOpenApi();
@@ -120,6 +145,12 @@ try
 
     // Use Correlation ID middleware - must be early in the pipeline
     app.UseCorrelationId();
+
+    // Rate Limiting middleware - check rate limits before processing requests
+    app.UseMiddleware<RateLimitMiddleware>();
+
+    // Deprecation middleware - inject headers for deprecated endpoints
+    app.UseMiddleware<DeprecationMiddleware>();
 
     app.UseExceptionHandler();
 
@@ -170,6 +201,14 @@ try
     });
 
     app.MapControllers();
+
+    if (app.Configuration.GetValue<bool>("HealthChecksUI:Enable", true))
+    {
+        app.MapHealthChecksUI(options =>
+        {
+            options.UIPath = "/health-dashboard";
+        });
+    }
 
     app.MapHealthChecks("/health/live", new HealthCheckOptions
     {

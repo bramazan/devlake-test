@@ -24,6 +24,9 @@ public class Transaction : BaseEntity, IAggregateRoot
     public int InstallmentCount { get; private set; } = 1;
     public decimal CommissionRate { get; private set; }  // DECIMAL(8,4)
     public decimal CommissionAmount { get; private set; } // DECIMAL(19,4)
+    public string MaskedCardNumber { get; private set; } = string.Empty;
+    public string CardBrand { get; private set; } = string.Empty;
+    public string CardHolderName { get; private set; } = string.Empty;
     
     // Status & Type
     public TransactionStatus Status { get; private set; }
@@ -94,6 +97,9 @@ public class Transaction : BaseEntity, IAggregateRoot
         string? externalId = null,
         Guid? subMerchantId = null,
         Guid? cardId = null,
+        string maskedCardNumber = "",
+        string cardBrand = "",
+        string cardHolderName = "",
         Guid? createdBy = null)
     {
         MerchantId = merchantId;
@@ -108,6 +114,9 @@ public class Transaction : BaseEntity, IAggregateRoot
         ExternalId = externalId;
         SubMerchantId = subMerchantId;
         CardId = cardId;
+        MaskedCardNumber = maskedCardNumber;
+        CardBrand = cardBrand;
+        CardHolderName = cardHolderName;
         Status = TransactionStatus.Created;
         PaidAmount = 0;
         CreatedBy = createdBy;

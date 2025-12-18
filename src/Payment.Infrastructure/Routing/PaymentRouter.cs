@@ -7,12 +7,12 @@ namespace Payment.Infrastructure.Routing;
 public class PaymentRouter : IPaymentRouter
 {
     private readonly IEnumerable<IRoutingStrategy> _strategies;
-    private readonly IMetricsCollector _metricsCollector;
+    private readonly IConnectorMetricsService _connectorMetricsService;
 
-    public PaymentRouter(IEnumerable<IRoutingStrategy> strategies, IMetricsCollector metricsCollector)
+    public PaymentRouter(IEnumerable<IRoutingStrategy> strategies, IConnectorMetricsService connectorMetricsService)
     {
         _strategies = strategies;
-        _metricsCollector = metricsCollector;
+        _connectorMetricsService = connectorMetricsService;
     }
 
     public async Task<Result<IEnumerable<string>>> GetRoutesAsync(string binNumber, decimal amount, string? merchantId = null, CancellationToken cancellationToken = default)
@@ -26,54 +26,38 @@ public class PaymentRouter : IPaymentRouter
                 var result = await strategy.ExecuteAsync(binNumber, amount, merchantId, cancellationToken);
                 if (result.IsSuccess && result.Value.Any())
                 {
-                    // Filter/Sort based on health
+                    // Filter based on health (Circuit Breaker status)
                     var candidates = result.Value.ToList();
                     var healthyCandidates = new List<string>();
                     var unhealthyCandidates = new List<string>();
 
                     foreach (var connector in candidates)
                     {
-                        var health = await _metricsCollector.GetHealthAsync(connector);
-                        // Threshold 80%? or configurable? Hardcoded for MVP as per design suggestion.
-                        // Assuming GetHealthAsync returns a valid object even if no data (e.g. 100% success for unknown)
-                        // My RedisMetricsCollector returns 1.0 if no data.
-                        if (health.SuccessRate >= 0.8)
-                        {
-                            healthyCandidates.Add(connector);
-                        }
-                        else
+                        var summary = _connectorMetricsService.GetSummary(connector);
+                        
+                        // If Circuit Breaker is OPEN, the connector is unhealthy/dead.
+                        if (summary.State == "Open")
                         {
                             unhealthyCandidates.Add(connector);
                         }
+                        else
+                        {
+                            healthyCandidates.Add(connector);
+                        }
                     }
 
-                    // If we have healthy candidates, use them.
-                    // If all are unhealthy, fall back to unhealthy ones (don't block completely? or block?)
-                    // Design said "Filter out". But if all are filtered -> outage?
-                    // Safer to prioritize healthy, then unhealthy.
+                    // Priority: Healthy Connectors.
+                    // If no healthy connectors exist, we fail (Fail Fast) or return unhealthy ones if desired?
+                    // Technical Design says: "Filter: If State == Open, exclude... Fallback: If all are Open, return Failure"
                     
-                    var finalOrder = new List<string>();
-                    finalOrder.AddRange(healthyCandidates);
-                    // Append unhealthy at the end if you want to allow them as backup
-                    // finalOrder.AddRange(unhealthyCandidates); 
-                    
-                    // IF purely "Smart Routing", we might want to skip unhealthy.
-                    // But if it's the ONLY option (e.g. Strict Rule), skipping it means failure.
-                    // Strategy Context matters.
-                    // If Strategy is "Rules", we probably shouldn't filter strict rules?
-                    // But if Strategy is "Cost", we definitely should filter.
-                    
-                    // Simple MVP: Return Healthy Only. If empty, return Unhealthy (fallback).
-                    if (finalOrder.Any())
+                    if (healthyCandidates.Any())
                     {
-                        return Result<IEnumerable<string>>.Success(finalOrder);
+                        return Result<IEnumerable<string>>.Success(healthyCandidates);
                     }
-                    else
-                    {
-                         // All unhealthy. Return original list? or Empty?
-                         // Returning original list allows policies (Circuit Breaker) to handle it on execution.
-                         return result;
-                    }
+                    
+                    // All candidates are unhealthy (Open Metrics)
+                    // We return failure so the caller knows no route is available.
+                    return Result<IEnumerable<string>>.Failure("All suitable connectors are currently unavailable (Circuit Open).", "Routing.AllUnhealthy", "ServiceUnavailable");
                 }
             }
         }

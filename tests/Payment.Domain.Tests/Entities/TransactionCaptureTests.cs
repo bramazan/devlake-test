@@ -242,7 +242,11 @@ public class TransactionCaptureTests
             operationType: operationType,
             paymentType: PaymentType.Non3D,
             paymentMethod: PaymentMethod.CreditCard,
-            installmentCount: 1
+            installmentCount: 1,
+            maskedCardNumber: "411111******1111",
+            cardBrand: "Visa",
+            cardHolderName: "John Doe"
         );
     }
 }
+

@@ -23,6 +23,7 @@ public class PaymentService : IPaymentService
     private readonly IRepository<Merchant> _merchantRepository;
     private readonly IRepository<ConnectorConfiguration> _connectorConfigRepository;
     private readonly IAppDbContext _dbContext;
+    private readonly ISplitCalculator _splitCalculator;
     private readonly ILogger<PaymentService> _logger;
 
     public PaymentService(
@@ -31,6 +32,7 @@ public class PaymentService : IPaymentService
         IRepository<Merchant> merchantRepository,
         IRepository<ConnectorConfiguration> connectorConfigRepository,
         IAppDbContext dbContext,
+        ISplitCalculator splitCalculator,
         ILogger<PaymentService> logger)
     {
         _connectorRouter = connectorRouter;
@@ -38,6 +40,7 @@ public class PaymentService : IPaymentService
         _merchantRepository = merchantRepository;
         _connectorConfigRepository = connectorConfigRepository;
         _dbContext = dbContext;
+        _splitCalculator = splitCalculator;
         _logger = logger;
     }
 
@@ -72,6 +75,20 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found", ErrorCategories.SystemError);
             }
 
+            // 4a. Compute Card Data
+            var pan = request.Card?.Number ?? "";
+            var maskedPan = pan.Length > 10 
+                ? pan[..6] + "******" + pan[^4..] 
+                : pan;
+
+            var cardBrand = "Unknown";
+            if (pan.StartsWith("4")) cardBrand = "Visa";
+            else if (pan.StartsWith("5")) cardBrand = "MasterCard";
+            else if (pan.StartsWith("3")) cardBrand = "Amex";
+            else if (pan.StartsWith("9")) cardBrand = "Troy";
+
+            var cardHolderName = request.Card?.HolderName ?? "";
+
             // 4. Create Transaction Entity (Initial State)
             var transaction = new Transaction(
                 merchantId: merchant.Id,
@@ -83,7 +100,10 @@ public class PaymentService : IPaymentService
                 paymentType: PaymentType.Non3D,
                 paymentMethod: PaymentMethod.CreditCard,
                 installmentCount: request.Installment,
-                externalId: request.TransactionId
+                externalId: request.TransactionId,
+                maskedCardNumber: maskedPan,
+                cardBrand: cardBrand,
+                cardHolderName: cardHolderName
             );
 
             if (request.Customer != null)
@@ -170,6 +190,26 @@ public class PaymentService : IPaymentService
             if (resultData.Response != null && resultData.Response.IsSuccess)
             {
                 transaction.MarkAsCompleted(transaction.Amount);
+
+                try
+                {
+                    // Calculate and Save Split
+                    var splitResult = _splitCalculator.Calculate(transaction.Amount, merchant.SplitRules);
+                    var transactionSplit = new TransactionSplit(
+                        transaction.Id,
+                        splitResult.PlatformAmount,
+                        splitResult.SubMerchantAmount,
+                        splitResult.RemainingAmount
+                    );
+                    await _dbContext.TransactionSplits.AddAsync(transactionSplit, ct);
+                    _logger.LogInformation("Split calculated for Transaction {TransactionId}: Platform={Platform}, Sub={Sub}, Rem={Rem}", 
+                        transaction.Id, splitResult.PlatformAmount, splitResult.SubMerchantAmount, splitResult.RemainingAmount);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error calculating split for Transaction {TransactionId}", transaction.Id);
+                    // We do not fail the transaction if split fails, but log it.
+                }
             }
             else
             {
@@ -872,6 +912,38 @@ public class PaymentService : IPaymentService
 
             // 9. Mark refund as completed (Domain Event will be dispatched)
               transaction.MarkRefundCompleted(refund.Id, refundAmount, refundResult.Response.ConnectorRefundId);
+
+            // Calculate and Save Refund Split
+            try
+            {
+                // We need to fetch the original split to calculate the refund split
+                // Note: We use the dbContext directly as this is an internal join operation not exposed by generic repo
+                var originalSplit = _dbContext.TransactionSplits
+                    .FirstOrDefault(s => s.TransactionId == transactionId);
+
+                if (originalSplit != null)
+                {
+                    var originalResult = new SplitResult(originalSplit.PlatformAmount, originalSplit.SubMerchantAmount, originalSplit.RemainingAmount);
+                    var refundSplit = _splitCalculator.CalculateRefund(refundAmount, transaction.Amount, originalResult);
+
+                    // Store as negative values to represent refund/deduction
+                    var refundSplitEntity = new TransactionSplit(
+                        transaction.Id,
+                        -refundSplit.PlatformAmount,
+                        -refundSplit.SubMerchantAmount,
+                        -refundSplit.RemainingAmount
+                    );
+                    
+                    await _dbContext.TransactionSplits.AddAsync(refundSplitEntity, ct);
+                     _logger.LogInformation("Refund split calculated for Transaction {TransactionId}: Platform={Platform}, Sub={Sub}, Rem={Rem}", 
+                        transaction.Id, -refundSplit.PlatformAmount, -refundSplit.SubMerchantAmount, -refundSplit.RemainingAmount);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error calculating refund split for Transaction {TransactionId}", transaction.Id);
+                // Do not fail the refund if split calc fails
+            }
 
             _transactionRepository.Update(transaction);
             await _dbContext.SaveChangesAsync(ct);

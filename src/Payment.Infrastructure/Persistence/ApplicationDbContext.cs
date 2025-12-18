@@ -9,6 +9,7 @@ namespace Payment.Infrastructure.Persistence;
 public class ApplicationDbContext : DbContext, IAppDbContext
 {
     private readonly IDomainEventDispatcher? _domainEventDispatcher;
+    private readonly IEncryptionService? _encryptionService;
 
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
         : base(options)
@@ -17,10 +18,12 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options,
-        IDomainEventDispatcher domainEventDispatcher)
+        IDomainEventDispatcher domainEventDispatcher,
+        IEncryptionService? encryptionService = null)
         : base(options)
     {
         _domainEventDispatcher = domainEventDispatcher;
+        _encryptionService = encryptionService;
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -54,7 +57,11 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<Payment.Domain.Entities.WebhookOutboxMessage> WebhookOutboxMessages => Set<Payment.Domain.Entities.WebhookOutboxMessage>();
     public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<Capture> Captures => Set<Capture>();
+    public DbSet<Settlement> Settlements => Set<Settlement>();
+    public DbSet<SettlementItem> SettlementItems => Set<SettlementItem>();
     public DbSet<PaymentSagaState> PaymentSagaStates => Set<PaymentSagaState>();
+    public DbSet<TransactionSplit> TransactionSplits => Set<TransactionSplit>();
+    public DbSet<DeadLetterMessage> DeadLetterMessages => Set<DeadLetterMessage>();
 
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -151,18 +158,34 @@ public class ApplicationDbContext : DbContext, IAppDbContext
             entity.OwnsOne(e => e.ClientId, secret =>
             {
                 secret.Property(s => s.Value).IsRequired(false);
+                if (_encryptionService != null)
+                {
+                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                }
             });
             entity.OwnsOne(e => e.ClientSecret, secret =>
             {
                 secret.Property(s => s.Value).IsRequired(false);
+                if (_encryptionService != null)
+                {
+                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                }
             });
             entity.OwnsOne(e => e.ApiKey, secret =>
             {
                 secret.Property(s => s.Value).IsRequired(false);
+                if (_encryptionService != null)
+                {
+                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                }
             });
             entity.OwnsOne(e => e.StoreKey, secret =>
             {
                 secret.Property(s => s.Value).IsRequired(false);
+                if (_encryptionService != null)
+                {
+                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                }
             });
 
             entity.HasOne(e => e.Connector)
@@ -178,6 +201,33 @@ public class ApplicationDbContext : DbContext, IAppDbContext
             entity.Property(e => e.CurrentState).HasMaxLength(64).IsRequired();
             entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+
+        // TransactionSplit configuration
+        modelBuilder.Entity<TransactionSplit>(entity =>
+        {
+            entity.ToTable("TransactionSplits");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PlatformAmount).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.SubMerchantAmount).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.RemainingAmount).HasColumnType("decimal(18,2)");
+            entity.HasIndex(e => e.TransactionId);
+        });
+
+        // Additional Merchant Configuration for SplitRules
+        modelBuilder.Entity<Merchant>(entity =>
+        {
+            entity.OwnsMany(m => m.SplitRules, a =>
+            {
+                a.ToTable("SplitRules");
+                a.WithOwner().HasForeignKey("MerchantId");
+                a.Property<Guid>("Id");
+                a.HasKey("Id");
+                a.Property(r => r.Type).HasConversion<int>();
+                a.Property(r => r.FixedAmount).HasColumnType("decimal(18,2)");
+                a.Property(r => r.Percentage).HasColumnType("decimal(18,2)");
+                a.Property(r => r.ReceiverRole).HasMaxLength(50).IsRequired();
+            });
         });
 
         base.OnModelCreating(modelBuilder);

@@ -87,12 +87,20 @@ public class TransactionTests
         var transaction = new Transaction(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ORDER-123",
-            100m,
+            "ORDER-001",
+            100.00m,
             "TRY",
             OperationType.Sale,
             PaymentType.Non3D,
-            PaymentMethod.CreditCard);
+            PaymentMethod.CreditCard,
+            1,
+            null,
+            null,
+            null,
+            "411111******1111",
+            "Visa",
+            "John Doe"
+        );
         // Transaction is Created, not Completed
 
         // Act & Assert
