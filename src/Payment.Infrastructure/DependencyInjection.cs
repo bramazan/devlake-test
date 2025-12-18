@@ -177,6 +177,10 @@ public static class DependencyInjection
             configuration.GetSection(Payment.Infrastructure.Services.Monitoring.SlaOptions.SectionName));
         services.AddScoped<ISlaService, Payment.Infrastructure.Services.Monitoring.SlaService>();
 
+        // Dispute Management
+        services.AddScoped<IDisputeService, DisputeService>();
+        services.AddScoped<IFileStorageService, LocalFileStorageService>();
+
         return services;
     }
 

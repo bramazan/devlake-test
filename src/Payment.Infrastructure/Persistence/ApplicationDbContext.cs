@@ -56,6 +56,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<CommissionRate> CommissionRates => Set<CommissionRate>();
     public DbSet<Payment.Domain.Entities.WebhookOutboxMessage> WebhookOutboxMessages => Set<Payment.Domain.Entities.WebhookOutboxMessage>();
     public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<Dispute> Disputes => Set<Dispute>();
     public DbSet<Capture> Captures => Set<Capture>();
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<SettlementItem> SettlementItems => Set<SettlementItem>();

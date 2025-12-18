@@ -12,6 +12,7 @@ public interface IAppDbContext
     DbSet<InstallmentOption> InstallmentOptions { get; }
     DbSet<WebhookOutboxMessage> WebhookOutboxMessages { get; }
     DbSet<Refund> Refunds { get; }
+    DbSet<Dispute> Disputes { get; }
     DbSet<Capture> Captures { get; }
     DbSet<Settlement> Settlements { get; }
     DbSet<SettlementItem> SettlementItems { get; }
