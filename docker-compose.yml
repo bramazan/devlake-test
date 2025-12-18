@@ -14,7 +14,7 @@ services:
     networks:
       - payment-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,7 +29,7 @@ services:
     networks:
       - payment-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -48,7 +48,7 @@ services:
     networks:
       - payment-network
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -68,7 +68,19 @@ services:
     networks:
       - payment-network
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3068/_info"]
+      test:
+        [
+          "CMD",
+          "/bin/sh",
+          "-c",
+          "exec 3<>/dev/tcp/localhost/3068 && echo -e 'GET /_info HTTP/1.1\r
+
+            Host: localhost\r
+
+            \r
+
+            ' >&3 && cat <&3 | grep -q ledger"
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -105,6 +117,7 @@ volumes:
   postgres_data:
   redis_data:
   rabbitmq_data:
+
 
 networks:
   payment-network:
