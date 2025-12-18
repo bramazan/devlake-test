@@ -6,6 +6,7 @@ using Payment.Domain.Interfaces;
 using Payment.Infrastructure.Connectors;
 using Payment.Infrastructure.Connectors.Nestpay;
 using Payment.Infrastructure.Events;
+using Payment.Infrastructure.Services.Ledger;
 using Payment.Infrastructure.Logging;
 using Payment.Infrastructure.Persistence;
 using Payment.Infrastructure.Services;
@@ -95,6 +96,12 @@ public static class DependencyInjection
         services.Configure<Payment.Infrastructure.Services.AppSvixOptions>(configuration.GetSection(Payment.Infrastructure.Services.AppSvixOptions.SectionName));
         services.AddScoped<IWebhookService, Payment.Infrastructure.Services.SvixWebhookService>();
 
+        // Ledger Integration
+        services.Configure<LedgerOptions>(configuration.GetSection(LedgerOptions.SectionName));
+        services.AddScoped<ILedgerService, LedgerService>();
+        services.AddHttpClient<ILedgerClient, FormanceLedgerClient>()
+            .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
+            .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
 
         return services;
     }

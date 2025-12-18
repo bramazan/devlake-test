@@ -141,15 +141,17 @@ public class HalkbankConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.halkbank.com/api",
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_HALK_MID"),
-            ClientSecret = new Domain.ValueObjects.SecretValue("TEST_HALK_TID")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "Halkbank Test",
+            mode: "test",
+            baseUrl: "https://test.halkbank.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_HALK_MID"),
+            clientSecret: new Domain.ValueObjects.SecretValue("TEST_HALK_TID"),
+            apiKey: null,
+            storeKey: null,
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {

@@ -168,14 +168,17 @@ public class AnadolubankConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.anadolubank.com/api",
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_ADB_CODE")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "Anadolubank Test",
+            mode: "test",
+            baseUrl: "https://test.anadolubank.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_ADB_CODE"),
+            clientSecret: null,
+            apiKey: null,
+            storeKey: null,
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {

@@ -213,16 +213,17 @@ public class NestpayConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.nestpay.com/api",
-            StoreKey = new Domain.ValueObjects.SecretValue("TEST_STORE_KEY"),
-            ClientSecret = new Domain.ValueObjects.SecretValue("TEST_SECRET"),
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_CLIENT_ID")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "Nestpay Test",
+            mode: "test",
+            baseUrl: "https://test.nestpay.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_CLIENT_ID"),
+            clientSecret: new Domain.ValueObjects.SecretValue("TEST_SECRET"),
+            apiKey: null,
+            storeKey: new Domain.ValueObjects.SecretValue("TEST_STORE_KEY"),
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {

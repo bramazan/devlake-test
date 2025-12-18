@@ -58,6 +58,9 @@ public class Transaction : BaseEntity, IAggregateRoot
     public DateTime? AuthorizedAt { get; private set; }
     public DateTime? PreAuthExpiresAt { get; private set; }
     
+    // Ledger Fields
+    public string? LedgerTransactionId { get; private set; }
+    
     // Audit Fields (NO deleted_at for transactions - regulatory compliance)
     public Guid? CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
@@ -493,6 +496,14 @@ public class Transaction : BaseEntity, IAggregateRoot
         }
 
         ProviderTransactionId = providerTransactionId;
+    }
+
+    /// <summary>
+    /// Sets the reference ID from the ledger system (Formance).
+    /// </summary>
+    public void SetLedgerTransactionId(string ledgerTransactionId)
+    {
+        LedgerTransactionId = ledgerTransactionId;
     }
 }
 

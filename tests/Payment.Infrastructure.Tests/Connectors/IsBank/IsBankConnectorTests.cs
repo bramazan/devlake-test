@@ -174,16 +174,17 @@ public class IsBankConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.isbank.com/api",
-            StoreKey = new Domain.ValueObjects.SecretValue("TEST_STORE_KEY"),
-            ClientSecret = new Domain.ValueObjects.SecretValue("TEST_PASSWORD"),
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_CLIENT_ID")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "IsBank Test",
+            mode: "test",
+            baseUrl: "https://test.isbank.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_CLIENT_ID"),
+            clientSecret: new Domain.ValueObjects.SecretValue("TEST_PASSWORD"),
+            apiKey: null,
+            storeKey: new Domain.ValueObjects.SecretValue("TEST_STORE_KEY"),
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {

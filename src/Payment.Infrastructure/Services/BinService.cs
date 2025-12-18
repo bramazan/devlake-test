@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Payment.Application.Interfaces;
 using Payment.Contract.Common;
-using Payment.Domain.Common;
 using Payment.Infrastructure.Persistence;
 using System.Text.Json;
 

@@ -23,6 +23,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.CommissionAmount).HasPrecision(19, 4);
         builder.Property(t => t.TotalRefundedAmount).HasPrecision(19, 4).HasDefaultValue(0);
         builder.Property(t => t.ErrorCode).HasMaxLength(50);
+        builder.Property(t => t.LedgerTransactionId).HasMaxLength(64);
         
         // Enums - SCREAMING_SNAKE_CASE conversion
         builder.Property(t => t.Status)
@@ -91,6 +92,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.HasIndex(t => t.ExternalId);
         builder.HasIndex(t => t.Status);
         builder.HasIndex(t => t.CreatedAt);
+        builder.HasIndex(t => t.LedgerTransactionId);
         
         // Composite indexes for common queries
         builder.HasIndex(t => new { t.MerchantId, t.Status, t.CreatedAt })

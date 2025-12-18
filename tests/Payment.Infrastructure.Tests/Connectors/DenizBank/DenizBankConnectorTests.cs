@@ -150,15 +150,17 @@ public class DenizBankConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.denizbank.com/api",
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_DENIZ_ID"),
-            ClientSecret = new Domain.ValueObjects.SecretValue("TEST_DENIZ_SECRET")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "DenizBank Test",
+            mode: "test",
+            baseUrl: "https://test.denizbank.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_DENIZ_ID"),
+            clientSecret: new Domain.ValueObjects.SecretValue("TEST_DENIZ_SECRET"),
+            apiKey: null,
+            storeKey: null,
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {

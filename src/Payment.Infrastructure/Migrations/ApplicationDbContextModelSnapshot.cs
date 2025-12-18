@@ -938,6 +938,11 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("installment_count");
 
+                    b.Property<string>("LedgerTransactionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ledger_transaction_id");
+
                     b.Property<string>("MdStatus")
                         .HasColumnType("text")
                         .HasColumnName("md_status");
@@ -1051,6 +1056,9 @@ namespace Payment.Infrastructure.Migrations
 
                     b.HasIndex("ExternalId")
                         .HasDatabaseName("ix_transactions_external_id");
+
+                    b.HasIndex("LedgerTransactionId")
+                        .HasDatabaseName("ix_transactions_ledger_transaction_id");
 
                     b.HasIndex("MerchantId")
                         .HasDatabaseName("ix_transactions_merchant_id");

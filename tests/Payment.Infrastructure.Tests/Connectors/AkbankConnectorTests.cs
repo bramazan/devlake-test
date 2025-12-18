@@ -10,7 +10,7 @@ namespace Payment.Infrastructure.Tests.Connectors;
 
 public class AkbankConnectorTests
 {
-    private readonly Mock<HttpMessageHandler> _mockHttpMessage Handler;
+    private readonly Mock<HttpMessageHandler> _mockHttpMessageHandler;
     private readonly HttpClient _httpClient;
     private readonly AkbankTransformer _transformer;
     private readonly AkbankConnector _connector;
@@ -151,15 +151,17 @@ public class AkbankConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.akbank.com/api",
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_MID"),
-            ClientSecret = new Domain.ValueObjects.SecretValue("TEST_TID")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "Akbank Test",
+            mode: "test",
+            baseUrl: "https://test.akbank.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_MID"),
+            clientSecret: new Domain.ValueObjects.SecretValue("TEST_TID"),
+            apiKey: null,
+            storeKey: null,
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {

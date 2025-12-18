@@ -1,5 +1,4 @@
 using Payment.Contract.Common;
-using Payment.Domain.Common;
 
 namespace Payment.Application.Interfaces;
 

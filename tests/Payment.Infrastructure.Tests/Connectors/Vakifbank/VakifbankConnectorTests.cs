@@ -131,15 +131,17 @@ public class VakifbankConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            connectorId: Guid.NewGuid(),
-            merchantId: Guid.NewGuid(),
-            priority: 1,
-            isActive: true)
-        {
-            BaseUrl = "https://test.vakifbank.com/api",
-            ClientId = new Domain.ValueObjects.SecretValue("TEST_VKF_MBRID"),
-            ClientSecret = new Domain.ValueObjects.SecretValue("TEST_VKF_MID")
-        };
+            configurationId: Guid.NewGuid(),
+            connectorId: 1,
+            name: "Vakifbank Test",
+            mode: "test",
+            baseUrl: "https://test.vakifbank.com/api",
+            clientId: new Domain.ValueObjects.SecretValue("TEST_VKF_MBRID"),
+            clientSecret: new Domain.ValueObjects.SecretValue("TEST_VKF_MID"),
+            apiKey: null,
+            storeKey: null,
+            extraCredentials: null,
+            isActive: true);
 
         var captureRequest = new CaptureRequest
         {
