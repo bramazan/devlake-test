@@ -2,6 +2,7 @@ using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Application.Features.Payments.Commands.Complete3DSecure;
+using Payment.Application.Features.Payments.Commands.ConfirmDcc;
 using Payment.Application.Features.Payments.Commands.CreatePayment;
 using Payment.Application.Features.Payments.Commands.InitThreeDSecure;
 using Payment.Application.Features.Payments.Queries.GetPayment;
@@ -84,6 +85,29 @@ public class PaymentsController : ControllerBase
         }
         
         return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Confirm or reject a DCC (Dynamic Currency Conversion) offer for a transaction.
+    /// Allows cardholder to choose between merchant currency and cardholder's card currency.
+    /// </summary>
+    [HttpPost("{id:guid}/confirm-dcc")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> ConfirmDcc(Guid id, [FromBody] ConfirmDccRequest request, CancellationToken ct)
+    {
+        var command = new ConfirmDccCommand(id, request.AcceptDcc);
+        var result = await _mediator.Send(command, ct);
+        
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+        
+        return Ok(new { Accepted = result.Value });
     }
 
     /// <summary>

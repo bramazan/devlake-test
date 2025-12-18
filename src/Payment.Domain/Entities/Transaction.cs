@@ -61,6 +61,14 @@ public class Transaction : BaseEntity, IAggregateRoot
     public DateTime? AuthorizedAt { get; private set; }
     public DateTime? PreAuthExpiresAt { get; private set; }
     
+    // DCC (Dynamic Currency Conversion) Fields
+    public bool DccAccepted { get; private set; } = false;
+    public string? CardholderCurrency { get; private set; }
+    public decimal? CardholderAmount { get; private set; }
+    public decimal? DccExchangeRate { get; private set; }
+    public decimal? DccSpreadRate { get; private set; }
+    public decimal? DccMarkupAmount { get; private set; }
+    
     // Ledger Fields
     public string? LedgerTransactionId { get; private set; }
     
@@ -491,6 +499,27 @@ public class Transaction : BaseEntity, IAggregateRoot
         PreAuthExpiresAt = DateTime.UtcNow.AddDays(expirationDays);
     }
 
+    /// <summary>
+    /// Sets DCC (Dynamic Currency Conversion) data when cardholder accepts the offer.
+    /// </summary>
+    /// <param name="offer">The DCC offer that was accepted</param>
+    public void SetDccData(ValueObjects.DccOffer offer)
+    {
+        if (offer == null)
+            throw new ArgumentNullException(nameof(offer));
+        
+        if (offer.MerchantCurrency != Currency)
+            throw new InvalidOperationException(
+                "DCC offer merchant currency must match transaction currency");
+        
+        DccAccepted = true;
+        CardholderCurrency = offer.CardholderCurrency;
+        CardholderAmount = offer.CardholderAmount;
+        DccExchangeRate = offer.ExchangeRate;
+        DccSpreadRate = offer.SpreadRate;
+        DccMarkupAmount = offer.MarkupAmount;
+    }
+    
     /// <summary>
     /// Sets the provider transaction ID received from the bank/payment gateway.
     /// </summary>

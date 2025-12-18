@@ -816,6 +816,19 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("DccEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("dcc_enabled");
+
+                    b.Property<decimal>("DccMarkupRate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasDefaultValue(0.035m)
+                        .HasColumnName("dcc_markup_rate");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -875,6 +888,10 @@ namespace Payment.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_merchants");
+
+                    b.HasIndex("DccEnabled")
+                        .HasDatabaseName("idx_merchants_dcc_enabled")
+                        .HasFilter("dcc_enabled = true");
 
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_merchants_parent_id");
@@ -1321,6 +1338,16 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("card_id");
 
+                    b.Property<decimal?>("CardholderAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cardholder_amount");
+
+                    b.Property<string>("CardholderCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("cardholder_currency");
+
                     b.Property<string>("Cavv")
                         .HasColumnType("text")
                         .HasColumnName("cavv");
@@ -1352,6 +1379,27 @@ namespace Payment.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
+
+                    b.Property<bool>("DccAccepted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("dcc_accepted");
+
+                    b.Property<decimal?>("DccExchangeRate")
+                        .HasPrecision(10, 6)
+                        .HasColumnType("numeric(10,6)")
+                        .HasColumnName("dcc_exchange_rate");
+
+                    b.Property<decimal?>("DccMarkupAmount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("dcc_markup_amount");
+
+                    b.Property<decimal?>("DccSpreadRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("dcc_spread_rate");
 
                     b.Property<string>("Eci")
                         .HasColumnType("text")
@@ -1494,8 +1542,16 @@ namespace Payment.Infrastructure.Migrations
                     b.HasIndex("BillingAddressId")
                         .HasDatabaseName("ix_transactions_billing_address_id");
 
+                    b.HasIndex("CardholderCurrency")
+                        .HasDatabaseName("idx_transactions_cardholder_currency")
+                        .HasFilter("cardholder_currency IS NOT NULL");
+
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_transactions_created_at");
+
+                    b.HasIndex("DccAccepted")
+                        .HasDatabaseName("idx_transactions_dcc_accepted")
+                        .HasFilter("dcc_accepted = true");
 
                     b.HasIndex("ExternalId")
                         .HasDatabaseName("ix_transactions_external_id");

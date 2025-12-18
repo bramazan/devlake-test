@@ -163,6 +163,7 @@ public static class DependencyInjection
 
         // Multi-Currency
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
+        services.AddScoped<IDccService, DccService>();
 
         // Privacy & GDPR
         services.AddScoped<IAnonymizationService, AnonymizationService>();

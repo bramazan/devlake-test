@@ -28,6 +28,14 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.CardBrand).HasMaxLength(20);
         builder.Property(t => t.CardHolderName).HasMaxLength(100);
         
+        // DCC (Dynamic Currency Conversion) Fields
+        builder.Property(t => t.DccAccepted).HasDefaultValue(false);
+        builder.Property(t => t.CardholderCurrency).HasMaxLength(3);
+        builder.Property(t => t.CardholderAmount).HasPrecision(19, 4);
+        builder.Property(t => t.DccExchangeRate).HasPrecision(10, 6);
+        builder.Property(t => t.DccSpreadRate).HasPrecision(6, 4);
+        builder.Property(t => t.DccMarkupAmount).HasPrecision(19, 4);
+        
         // Enums - SCREAMING_SNAKE_CASE conversion
         builder.Property(t => t.Status)
             .HasConversion(new EnumToScreamingSnakeCaseConverter<TransactionStatus>())
@@ -105,5 +113,13 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.HasIndex(t => t.TotalRefundedAmount)
             .HasFilter("total_refunded_amount > 0")
             .HasDatabaseName("idx_transactions_total_refunded");
+        
+        // DCC Indexes
+        builder.HasIndex(t => t.DccAccepted)
+            .HasFilter("dcc_accepted = true")
+            .HasDatabaseName("idx_transactions_dcc_accepted");
+        builder.HasIndex(t => t.CardholderCurrency)
+            .HasFilter("cardholder_currency IS NOT NULL")
+            .HasDatabaseName("idx_transactions_cardholder_currency");
     }
 }

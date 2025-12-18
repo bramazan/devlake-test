@@ -32,4 +32,12 @@ public static class ErrorCodes
     public const string SessionNotFound = "SESSION_NOT_FOUND";
     public const string SessionExpired = "SESSION_EXPIRED";
     public const string ThreeDSVerificationFailed = "3DS_VERIFICATION_FAILED";
+    
+    // DCC (Dynamic Currency Conversion)
+    public const string DccNotEnabledForMerchant = "DCC_NOT_ENABLED_FOR_MERCHANT";
+    public const string DccCurrencyNotSupported = "DCC_CURRENCY_NOT_SUPPORTED";
+    public const string DccRateServiceUnavailable = "DCC_RATE_SERVICE_UNAVAILABLE";
+    public const string DccOfferExpired = "DCC_OFFER_EXPIRED";
+    public const string DccInvalidSpreadRate = "DCC_INVALID_SPREAD_RATE";
+    public const string DccSameCurrency = "DCC_SAME_CURRENCY";
 }

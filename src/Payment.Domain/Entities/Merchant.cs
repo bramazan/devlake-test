@@ -19,6 +19,10 @@ public class Merchant : BaseEntity, IAggregateRoot
     public string? Settings { get; internal set; }
     public bool IsActive { get; internal set; }
     
+    // DCC (Dynamic Currency Conversion) Configuration
+    public bool DccEnabled { get; internal set; } = false;
+    public decimal DccMarkupRate { get; internal set; } = 0.035m; // 3.5% default
+    
     // Recursive Hierarchy
     public Guid? ParentId { get; private set; }
     public virtual Merchant? Parent { get; private set; }

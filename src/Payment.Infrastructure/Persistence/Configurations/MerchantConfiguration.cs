@@ -69,19 +69,17 @@ public class MerchantConfiguration : IEntityTypeConfiguration<Merchant>
 
         builder.Property(x => x.Status)
             .IsRequired();
-
-        // BaseEntity properties are often configured in a BaseConfiguration or just mapped by convention.
-        // Assuming IsActive is not part of BaseEntity based on my read of BaseEntity.cs (it had Id, CreatedAt, UpdatedAt).
-        // Wait, BaseEntity did NOT have IsActive. 
-        // But MerchantConfiguration had IsActive. Maybe I missed it in BaseEntity or previous config was assumed.
-        // I will add IsActive property to Merchant if it's missing or check BaseEntity again.
-        // Looking at my view_file of BaseEntity.cs: It only had Id, CreatedAt, UpdatedAt.
-        // So IsActive might be separate interface `ISoftDelete`? Or inconsistent.
-        // The DB design says "Tüm varlık tablolarında is_active boolean pattern ile soft delete".
-        // I should stick to the design. I will add IsActive to Merchant if needed, or check if I missed it.
-        // Previous MerchantConfiguration had IsActive.
-        // I will re-add IsActive to Merchant.cs or assume it's there?
-        // My previous write_to_file for Merchant.cs DID NOT include IsActive.
-        // I should add IsActive to Merchant.cs.
+        
+        // DCC (Dynamic Currency Conversion) Configuration
+        builder.Property(x => x.DccEnabled)
+            .HasDefaultValue(false);
+        builder.Property(x => x.DccMarkupRate)
+            .HasPrecision(6, 4)
+            .HasDefaultValue(0.035m); // 3.5% default spread
+        
+        // DCC Index for filtering merchants with DCC enabled
+        builder.HasIndex(x => x.DccEnabled)
+            .HasFilter("dcc_enabled = true")
+            .HasDatabaseName("idx_merchants_dcc_enabled");
     }
 }
