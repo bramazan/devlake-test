@@ -19,6 +19,7 @@ public interface IAppDbContext
     DbSet<CommissionRate> CommissionRates { get; }
     DbSet<TransactionSplit> TransactionSplits { get; }
     DbSet<DeadLetterMessage> DeadLetterMessages { get; }
+    DbSet<PaymentLink> PaymentLinks { get; }
     
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
