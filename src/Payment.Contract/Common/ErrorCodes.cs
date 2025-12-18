@@ -25,6 +25,7 @@ public static class ErrorCodes
     public const string InvalidRequest = "INVALID_REQUEST";
     public const string MerchantNotFound = "MERCHANT_NOT_FOUND";
     public const string TransactionNotFound = "TRANSACTION_NOT_FOUND";
+    public const string CurrencyNotSupported = "CURRENCY_NOT_SUPPORTED";
     
     // 3D Secure
     public const string InvalidStatus = "INVALID_STATUS";

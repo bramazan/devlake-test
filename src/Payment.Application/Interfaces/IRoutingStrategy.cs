@@ -8,8 +8,8 @@ public interface IRoutingStrategy
     int Priority { get; }
     
     // Checks if strategy applies
-    Task<bool> CanHandleAsync(string binNumber, decimal amount, string? merchantId, CancellationToken cancellationToken);
+    Task<bool> CanHandleAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken);
 
     // Returns ConnectorCode or null/failure
-    Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string? merchantId, CancellationToken cancellationToken);
+    Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken);
 }

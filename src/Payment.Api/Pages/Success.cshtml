@@ -1,13 +1,25 @@
 @page
 @{
-    ViewData["Title"] = "Ödeme Başarılı";
+    Layout = null;
 }
-
-<div class="card success-card">
-    <div class="icon-circle success-icon">
-        <span>✓</span>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Success - Ödeal Payment</title>
+    <link rel="stylesheet" href="/css/pay.css">
+</head>
+<body>
+    <div class="payment-container header">
+        <div class="logo">Ödeal</div>
+        <div class="status-icon status-success">✓</div>
+        <h2>Payment Successful</h2>
+        <p>Your payment has been processed successfully.</p>
+        <p>You can now close this window.</p>
+        <div class="footer">
+            Secure Payment by Ödeal
+        </div>
     </div>
-    <h1>Ödeme Başarılı!</h1>
-    <p>Ödemeniz güvenli bir şekilde alındı.</p>
-    <p class="small-text">Referans No: <span id="ref-no">@Request.Query["ref"]</span></p>
-</div>
+</body>
+</html>

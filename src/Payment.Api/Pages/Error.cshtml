@@ -1,17 +1,26 @@
 @page
 @model Payment.Api.Pages.ErrorModel
 @{
-    ViewData["Title"] = "Hata";
+    Layout = null;
 }
-
-<div class="card error-card">
-    <div class="icon-circle error-icon">
-        <span>!</span>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error - Ödeal Payment</title>
+    <link rel="stylesheet" href="/css/pay.css">
+</head>
+<body>
+    <div class="payment-container header">
+        <div class="logo">Ödeal</div>
+        <div class="status-icon status-error">✕</div>
+        <h2>Payment Failed</h2>
+        <p>@Model.ErrorMessage</p>
+        <button class="btn" onclick="window.history.back()">Try Again</button>
+        <div class="footer">
+            Dedicated Payment Infrastructure by Ödeal
+        </div>
     </div>
-    <h1>Ödeme Hatası</h1>
-    <p>@(ViewData["Message"] ?? "İşlem sırasında bir hata oluştu veya link geçersiz.")</p>
-    
-    <div class="actions">
-        <a href="/" class="btn btn-secondary">Ana Sayfaya Dön</a>
-    </div>
-</div>
+</body>
+</html>

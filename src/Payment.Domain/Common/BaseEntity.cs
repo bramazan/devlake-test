@@ -2,8 +2,8 @@ namespace Payment.Domain.Common;
 
 public abstract class BaseEntity
 {
-    public Guid Id { get; protected set; }
-    public DateTime CreatedAt { get; protected set; }
+    public Guid Id { get; internal set; }
+    public DateTime CreatedAt { get; internal set; }
     public DateTime? UpdatedAt { get; protected set; }
 
     private readonly List<IDomainEvent> _domainEvents = new();

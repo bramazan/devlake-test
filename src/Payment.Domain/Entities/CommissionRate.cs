@@ -32,6 +32,9 @@ public class CommissionRate : BaseEntity
     /// <summary>Whether this rate is currently active</summary>
     public bool IsActive { get; set; } = true;
     
+    /// <summary>Currency for the commission rate (e.g., "TRY", "USD")</summary>
+    public string Currency { get; set; } = "TRY";
+    
     // Navigation
     public Merchant? Merchant { get; set; }
 }

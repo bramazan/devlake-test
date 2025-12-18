@@ -6,18 +6,18 @@ namespace Payment.Domain.Entities;
 
 public class Merchant : BaseEntity, IAggregateRoot
 {
-    public string Name { get; private set; }
-    public string TaxId { get; private set; }
-    public string Mcc { get; private set; }
-    public string Email { get; private set; }
-    public string ContactPhone { get; private set; }
-    public MerchantStatus Status { get; private set; }
-    public bool IsMarketplace { get; private set; }
-    public AddressInfo Address { get; private set; }
-    public string? Url { get; private set; }
-    public string? PreferredBankCode { get; private set; }
-    public string? Settings { get; private set; }
-    public bool IsActive { get; private set; }
+    public string Name { get; internal set; } = string.Empty;
+    public string TaxId { get; internal set; } = string.Empty;
+    public string Mcc { get; internal set; } = string.Empty;
+    public string Email { get; internal set; } = string.Empty;
+    public string ContactPhone { get; internal set; } = string.Empty;
+    public MerchantStatus Status { get; internal set; }
+    public bool IsMarketplace { get; internal set; }
+    public AddressInfo Address { get; internal set; } = new AddressInfo("", null, "TUR", null, "");
+    public string? Url { get; internal set; }
+    public string? PreferredBankCode { get; internal set; }
+    public string? Settings { get; internal set; }
+    public bool IsActive { get; internal set; }
     
     // Recursive Hierarchy
     public Guid? ParentId { get; private set; }
@@ -26,7 +26,10 @@ public class Merchant : BaseEntity, IAggregateRoot
     public virtual ICollection<SplitRule> SplitRules { get; private set; } = new List<SplitRule>();
 
 #pragma warning disable CS8618
-    private Merchant() { } // For EF Core
+    internal Merchant() 
+    {
+        Address = new AddressInfo("", null, "TUR", null, "");
+    } // For EF Core and Testing
 #pragma warning restore CS8618
 
     public Merchant(string name, string taxId, string mcc, string email, string contactPhone, AddressInfo address, bool isMarketplace, string? url = null, string? settings = null, Guid? parentId = null)

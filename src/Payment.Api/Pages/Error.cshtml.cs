@@ -5,8 +5,11 @@ namespace Payment.Api.Pages;
 
 public class ErrorModel : PageModel
 {
-    public void OnGet(string? msg)
+    [BindProperty(SupportsGet = true)]
+    public string? ErrorMessage { get; set; }
+
+    public void OnGet(string? message)
     {
-        ViewData["Message"] = msg;
+        ErrorMessage = message ?? "An unexpected error occurred.";
     }
 }

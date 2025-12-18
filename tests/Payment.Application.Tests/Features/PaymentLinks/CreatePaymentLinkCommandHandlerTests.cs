@@ -46,9 +46,9 @@ public class CreatePaymentLinkCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Data.Should().NotBeNull();
-        result.Data.LinkToken.Should().NotBeNullOrEmpty();
-        result.Data.PaymentUrl.Should().Contain(result.Data.LinkToken);
+        result.Value.Should().NotBeNull();
+        result.Value.LinkToken.Should().NotBeNullOrEmpty();
+        result.Value.PaymentUrl.Should().Contain(result.Value.LinkToken);
         
         paymentLinks.Should().ContainSingle();
         paymentLinks.First().MerchantId.Should().Be(command.MerchantId);

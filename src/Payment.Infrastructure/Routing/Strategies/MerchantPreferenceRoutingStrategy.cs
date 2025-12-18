@@ -14,17 +14,14 @@ public class MerchantPreferenceRoutingStrategy : IRoutingStrategy
         _dbContext = dbContext;
     }
 
-    // Higher than Cost (10) and Bin (5?), but maybe lower than PriorityRule (100)?
-    // Let's say Preference overrides general rules? Or Rules override preference?
-    // Design said Priority 20.
     public int Priority => 20;
 
-    public Task<bool> CanHandleAsync(string binNumber, decimal amount, string? merchantId, CancellationToken cancellationToken)
+    public Task<bool> CanHandleAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken)
     {
         return Task.FromResult(!string.IsNullOrEmpty(merchantId));
     }
 
-    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string? merchantId, CancellationToken cancellationToken)
+    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(merchantId) || !Guid.TryParse(merchantId, out var mId))
         {

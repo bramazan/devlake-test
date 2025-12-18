@@ -18,6 +18,7 @@ namespace Payment.Infrastructure.Services;
 
 public class PaymentService : IPaymentService
 {
+    private readonly IPaymentRouter _paymentRouter;
     private readonly IConnectorRouter _connectorRouter;
     private readonly IRepository<Transaction> _transactionRepository;
     private readonly IRepository<Merchant> _merchantRepository;
@@ -27,6 +28,7 @@ public class PaymentService : IPaymentService
     private readonly ILogger<PaymentService> _logger;
 
     public PaymentService(
+        IPaymentRouter paymentRouter,
         IConnectorRouter connectorRouter,
         IRepository<Transaction> transactionRepository,
         IRepository<Merchant> merchantRepository,
@@ -35,6 +37,7 @@ public class PaymentService : IPaymentService
         ISplitCalculator splitCalculator,
         ILogger<PaymentService> logger)
     {
+        _paymentRouter = paymentRouter;
         _connectorRouter = connectorRouter;
         _transactionRepository = transactionRepository;
         _merchantRepository = merchantRepository;
@@ -60,27 +63,39 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.MerchantNotFound, "Merchant not found or inactive", ErrorCategories.Validation);
             }
 
-            // 2. Idempotency Check
-            if (!string.IsNullOrEmpty(request.TransactionId))
-            {
-                // TODO: Implement proper idempotency check
-            }
+            // 2. Compute Card Data (Early for Routing)
+            var pan = request.Card?.Number ?? "";
+            var maskedPan = pan.Length > 10 
+                ? $"{pan[..6]}******{pan[^4..]}" 
+                : pan;
 
             // 3. Routing (Select Connector)
+            var routingResult = await _paymentRouter.GetRoutesAsync(
+                pan.Length >= 6 ? pan[..6] : "", 
+                request.Amount.Amount, 
+                request.Amount.Currency, 
+                merchant.Id.ToString(), 
+                ct);
+
+            if (!routingResult.IsSuccess || !routingResult.Value.Any())
+            {
+                return Result<ContractV1.PaymentResponse>.Failure(
+                    ErrorCodes.ConfigurationError, 
+                    routingResult.Error ?? "No suitable route found for this transaction", 
+                    ErrorCategories.SystemError);
+            }
+
+            var targetConnectorCode = routingResult.Value.First();
             var connectorConfigs = await _connectorConfigRepository.GetAllAsync(ct);
-            var connectorConfig = connectorConfigs.FirstOrDefault(c => c.IsActive);
+            var connectorConfig = connectorConfigs.FirstOrDefault(c => c.Connector?.Name == targetConnectorCode && c.IsActive) 
+                                 ?? connectorConfigs.FirstOrDefault(c => c.IsActive); // Fallback
 
             if (connectorConfig == null)
             {
-                return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found", ErrorCategories.SystemError);
+                return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found for the selected route", ErrorCategories.SystemError);
             }
 
-            // 4a. Compute Card Data
-            var pan = request.Card?.Number ?? "";
-            var maskedPan = pan.Length > 10 
-                ? pan[..6] + "******" + pan[^4..] 
-                : pan;
-
+            // 4. Compute Card Data (Card Brand)
             var cardBrand = "Unknown";
             if (pan.StartsWith("4")) cardBrand = "Visa";
             else if (pan.StartsWith("5")) cardBrand = "MasterCard";

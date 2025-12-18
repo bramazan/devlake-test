@@ -193,7 +193,7 @@ public class SettlementService : ISettlementService
         }
 
         // Get merchant's commission rate (simplified - could be card-type specific)
-        var commissionRate = await GetMerchantCommissionRateAsync(merchantId, cancellationToken);
+        var commissionRate = await GetMerchantCommissionRateAsync(merchantId, currency, cancellationToken);
         var fixedFee = 0m; // Could be retrieved from configuration
 
         // Calculate settlement date using valour service
@@ -245,11 +245,11 @@ public class SettlementService : ISettlementService
         return settlement;
     }
 
-    private async Task<decimal> GetMerchantCommissionRateAsync(Guid merchantId, CancellationToken cancellationToken)
+    private async Task<decimal> GetMerchantCommissionRateAsync(Guid merchantId, string currency, CancellationToken cancellationToken)
     {
-        // Try to get merchant-specific rate
+        // Try to get merchant-specific rate for the specific currency
         var merchantRate = await _dbContext.CommissionRates
-            .Where(r => r.MerchantId == merchantId && r.IsActive)
+            .Where(r => r.MerchantId == merchantId && r.Currency == currency && r.IsActive)
             .OrderByDescending(r => r.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
 

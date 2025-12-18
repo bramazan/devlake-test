@@ -54,7 +54,11 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddLoggingServices(builder.Configuration);
 
-    var rabbitConnectionString = $"amqp://{builder.Configuration["RabbitMQ:UserName"]}:{builder.Configuration["RabbitMQ:Password"]}@{builder.Configuration["RabbitMQ:HostName"]}:{builder.Configuration["RabbitMQ:Port"]}";
+    var rabbitUser = builder.Configuration["RabbitMQ:UserName"] ?? "guest";
+    var rabbitPass = builder.Configuration["RabbitMQ:Password"] ?? "guest";
+    var rabbitHost = builder.Configuration["RabbitMQ:HostName"] ?? "localhost";
+    var rabbitPort = builder.Configuration["RabbitMQ:Port"] ?? "5672";
+    var rabbitConnectionString = $"amqp://{rabbitUser}:{rabbitPass}@{rabbitHost}:{rabbitPort}";
     
     builder.Services.AddHealthChecks()
         .AddNpgSql(
@@ -66,7 +70,23 @@ try
             name: "redis",
             tags: new[] { "ready", "redis" })
         .AddRabbitMQ(
-            sp => new RabbitMQ.Client.ConnectionFactory { Uri = new Uri(rabbitConnectionString) }.CreateConnectionAsync().GetAwaiter().GetResult(),
+            sp => 
+            {
+                var factory = new RabbitMQ.Client.ConnectionFactory();
+                if (Uri.TryCreate(rabbitConnectionString, UriKind.Absolute, out var uri))
+                {
+                    factory.Uri = uri;
+                    factory.RequestedConnectionTimeout = TimeSpan.FromSeconds(2);
+                }
+                else
+                {
+                    factory.HostName = rabbitHost;
+                    if (int.TryParse(rabbitPort, out var port)) factory.Port = port;
+                    factory.UserName = rabbitUser;
+                    factory.Password = rabbitPass;
+                }
+                return factory.CreateConnectionAsync().GetAwaiter().GetResult();
+            },
             name: "rabbitmq",
             tags: new[] { "ready", "messaging" })
         .AddCheck<ConnectorHealthCheck>("connectors", tags: new[] { "ready", "connectors" });
@@ -136,6 +156,7 @@ try
     builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection(RateLimitOptions.SectionName));
 
     builder.Services.AddControllers();
+    builder.Services.AddRazorPages();
 
     builder.Services.AddOpenApi();
 

@@ -1,127 +1,132 @@
 @page "{token}"
 @model Payment.Api.Pages.PayModel
 @{
-    ViewData["Title"] = "Ödeme Yap";
+    Layout = null;
 }
-
-<div class="card payment-card">
-    <div class="header">
-        <h1>@Model.Link.Description</h1>
-        <p class="amount">@Model.Link.Amount.ToString("N2") @Model.Link.Currency</p>
-        <p class="merchant">Satıcı: @Model.MerchantName (Demo)</p>
-    </div>
-
-    <form id="payment-form">
-        <input type="hidden" id="token" value="@Model.Link.LinkToken" />
-        
-        <div class="form-group">
-            <label>Kart Sahibi</label>
-            <input type="text" id="cardHolder" placeholder="Ad Soyad" required />
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pay @Model.Link?.Amount @Model.Link?.Currency - Ödeal Payment</title>
+    <link rel="stylesheet" href="/css/pay.css">
+</head>
+<body>
+    <div class="payment-container">
+        <div class="header">
+            <div class="logo">Ödeal</div>
+            <p>Secure Payment Page</p>
         </div>
 
-        <div class="form-group">
-            <label>Kart Numarası</label>
-            <input type="text" id="cardNumber" placeholder="0000 0000 0000 0000" maxlength="19" required />
+        <div class="merchant-info">
+            <label>Payment For</label>
+            <div style="font-weight: 600;">@Model.Link?.Description</div>
+            <div class="amount">@Model.Link?.Amount @Model.Link?.Currency</div>
         </div>
 
-        <div class="form-row">
-            <div class="form-group col">
-                <label>Ay / Yıl</label>
-                <div class="expiry-inputs">
-                    <input type="text" id="expMonth" placeholder="MM" maxlength="2" required />
-                    <span>/</span>
-                    <input type="text" id="expYear" placeholder="YY" maxlength="2" required />
+        <form id="paymentForm">
+            <input type="hidden" id="merchantId" value="@Model.Link?.LinkToken"> @* Using LinkToken as placeholder for now or mapping it properly *@
+            
+            <div class="form-group">
+                <label for="cardHolder">Card Holder Name</label>
+                <input type="text" id="cardHolder" placeholder="JOHN DOE" required>
+            </div>
+
+            <div class="form-group">
+                <label for="cardNumber">Card Number</label>
+                <input type="text" id="cardNumber" placeholder="0000 0000 0000 0000" maxlength="19" required>
+            </div>
+
+            <div class="row">
+                <div class="form-group" style="flex: 2;">
+                    <label for="expiry">Expiry (MM/YY)</label>
+                    <input type="text" id="expiry" placeholder="MM/YY" maxlength="5" required>
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="cvv">CVV</label>
+                    <input type="password" id="cvv" placeholder="123" maxlength="4" required>
                 </div>
             </div>
-            <div class="form-group col">
-                <label>CVC</label>
-                <input type="text" id="cvc" placeholder="***" maxlength="3" required />
-            </div>
+
+            <div id="errorMessage" style="color: var(--error-color); margin-bottom: 1rem; display: none; font-size: 0.9rem; text-align: center;"></div>
+
+            <button type="submit" class="btn" id="submitBtn">Pay Now</button>
+        </form>
+
+        <div class="footer">
+            <svg style="vertical-align: middle; margin-right: 4px;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            Secure 256-bit SSL Encrypted Payment
         </div>
-
-        <button type="submit" id="pay-btn" class="btn btn-primary">
-            <span id="btn-text">@Model.Link.Amount.ToString("N2") @Model.Link.Currency Öde</span>
-            <span id="btn-spinner" class="spinner" style="display:none;"></span>
-        </button>
-        
-        <div id="error-msg" class="alert alert-danger" style="display:none;"></div>
-    </form>
-    
-    <div class="footer">
-        <p><small>🔒 Secure Payment by Ödeal</small></p>
     </div>
-</div>
 
-@section Scripts {
     <script>
-        document.getElementById('payment-form').addEventListener('submit', async (e) => {
+        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const btn = document.getElementById('pay-btn');
-            const btnText = document.getElementById('btn-text');
-            const spinner = document.getElementById('btn-spinner');
-            const errorDiv = document.getElementById('error-msg');
+            const submitBtn = document.getElementById('submitBtn');
+            const errorDiv = document.getElementById('errorMessage');
             
-            // UI Reset
-            btn.disabled = true;
-            btnText.style.display = 'none';
-            spinner.style.display = 'inline-block';
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'Processing...';
             errorDiv.style.display = 'none';
 
-            const token = document.getElementById('token').value;
+            const expiry = document.getElementById('expiry').value.split('/');
             
             const payload = {
-                cardHolderName: document.getElementById('cardHolder').value,
-                cardNumber: document.getElementById('cardNumber').value.replace(/\s/g, ''),
-                expireMonth: document.getElementById('expMonth').value,
-                expireYear: '20' + document.getElementById('expYear').value,
-                cvc: document.getElementById('cvc').value,
-                amount: @Model.Link.Amount, // Use server value for safety
-                currency: '@Model.Link.Currency',
-                referenceNumber: 'REF-' + Date.now(),
-                installment: 1
+                transactionId: crypto.randomUUID(),
+                merchantId: "@Model.Link?.LinkToken", // In a real app, this would be the actual Merchant Guid
+                amount: {
+                    amount: @Model.Link?.Amount.ToString()?.Replace(',', '.'),
+                    currency: "@Model.Link?.Currency"
+                },
+                card: {
+                    holderName: document.getElementById('cardHolder').value,
+                    number: document.getElementById('cardNumber').value.replace(/\s/g, ''),
+                    expireMonth: expiry[0],
+                    expireYear: '20' + expiry[1],
+                    cvv: document.getElementById('cvv').value
+                },
+                metadata: {
+                    source: "hosted_payment_page",
+                    linkToken: "@Model.Link?.LinkToken"
+                }
             };
 
             try {
-                // Post to API Payment Endpoint
-                // Since this is a Pay By Link, we might need a specific endpoint to consume the LINK token
-                // But for now, assuming standard payment using card data. 
-                // Ideally, backend should validate Link Token again or use it as 'OrderId'.
-                
-                // Note: Real world scenario => We should probably have an endpoint that accepts LinkToken + Card Data 
-                // OR use the generic payment endpoint but validate amount match? 
-                // For simplicity MVP: Use generic /v1/payments
-                
-                const response = await fetch('/api/v1/payments', {
+                const response = await fetch('/v1/payments', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
                     body: JSON.stringify(payload)
                 });
-                
-                const data = await response.json();
+
+                const result = await response.json();
 
                 if (response.ok) {
-                    if (data.status === 'RequiresAction' || data.status === '3DRequired') {
-                         window.location.href = data.redirectUrl; // 3D Secure
-                    } else {
-                         window.location.href = '/pay/success?ref=' + data.paymentId;
-                    }
+                    window.location.href = '/Success';
                 } else {
-                    throw new Error(data.message || 'Ödeme başarısız.');
+                    errorDiv.innerText = result.error || result.message || 'Payment failed. Please check your card details.';
+                    errorDiv.style.display = 'block';
                 }
-                
             } catch (err) {
-                errorDiv.innerText = err.message;
+                errorDiv.innerText = 'An error occurred. Please try again later.';
                 errorDiv.style.display = 'block';
-                btn.disabled = false;
-                btnText.style.display = 'inline-block';
-                spinner.style.display = 'none';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Pay Now';
             }
         });
-        
-        // Simple input formatters
-        document.getElementById('cardNumber').addEventListener('input', function (e) {
-            this.value = this.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+
+        // Simple formatting for card number
+        document.getElementById('cardNumber').addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim();
+        });
+
+        // Simple formatting for expiry
+        document.getElementById('expiry').addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/[^\d]/g, '').replace(/(.{2})/, '$1/').trim();
         });
     </script>
-}
+</body>
+</html>

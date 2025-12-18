@@ -6,33 +6,33 @@ namespace Payment.Domain.Entities;
 public class Transaction : BaseEntity, IAggregateRoot
 {
     // Foreign Keys
-    public Guid MerchantId { get; private set; }
-    public Guid? SubMerchantId { get; private set; }
-    public Guid ConnectorConfigId { get; private set; }
-    public Guid? CardId { get; private set; }
-    public Guid? BuyerId { get; private set; }
-    public Guid? BillingAddressId { get; private set; }  // FK → addresses table
-    public Guid? ShippingAddressId { get; private set; } // FK → addresses table
+    public Guid MerchantId { get; internal set; }
+    public Guid? SubMerchantId { get; internal set; }
+    public Guid ConnectorConfigId { get; internal set; }
+    public Guid? CardId { get; internal set; }
+    public Guid? BuyerId { get; internal set; }
+    public Guid? BillingAddressId { get; internal set; }  // FK → addresses table
+    public Guid? ShippingAddressId { get; internal set; } // FK → addresses table
     
     // Business Fields
     public string OrderId { get; private set; } = string.Empty;
-    public string? ProviderTransactionId { get; private set; }
-    public string? ExternalId { get; private set; }
-    public decimal Amount { get; private set; }          // DECIMAL(19,4)
-    public decimal PaidAmount { get; private set; }      // DECIMAL(19,4)
-    public string Currency { get; private set; } = "TRY";
-    public int InstallmentCount { get; private set; } = 1;
-    public decimal CommissionRate { get; private set; }  // DECIMAL(8,4)
-    public decimal CommissionAmount { get; private set; } // DECIMAL(19,4)
-    public string MaskedCardNumber { get; private set; } = string.Empty;
-    public string CardBrand { get; private set; } = string.Empty;
-    public string CardHolderName { get; private set; } = string.Empty;
+    public string? ProviderTransactionId { get; internal set; }
+    public string? ExternalId { get; internal set; }
+    public decimal Amount { get; internal set; }          // DECIMAL(19,4)
+    public decimal PaidAmount { get; internal set; }      // DECIMAL(19,4)
+    public PaymentMethod PaymentMethod { get; internal set; }
+    public string Currency { get; internal set; } = "TRY";
+    public int InstallmentCount { get; internal set; } = 1;
+    public decimal CommissionRate { get; internal set; }  // DECIMAL(8,4)
+    public decimal CommissionAmount { get; internal set; } // DECIMAL(19,4)
+    public string MaskedCardNumber { get; internal set; } = string.Empty;
+    public string CardBrand { get; internal set; } = string.Empty;
+    public string CardHolderName { get; internal set; } = string.Empty;
     
     // Status & Type
-    public TransactionStatus Status { get; private set; }
-    public OperationType OperationType { get; private set; }
-    public PaymentType PaymentType { get; private set; }
-    public PaymentMethod PaymentMethod { get; private set; }
+    public TransactionStatus Status { get; internal set; }
+    public OperationType OperationType { get; internal set; }
+    public PaymentType PaymentType { get; internal set; }
     
     // Error Info
     public string? ErrorCode { get; private set; }
@@ -69,20 +69,20 @@ public class Transaction : BaseEntity, IAggregateRoot
     public Guid? UpdatedBy { get; private set; }
     
     // Navigation Properties
-    public Merchant Merchant { get; private set; } = null!;
+    public Merchant Merchant { get; internal set; } = null!;
     // public SubMerchant? SubMerchant { get; private set; }
-    public ConnectorConfiguration ConnectorConfig { get; private set; } = null!;
+    public ConnectorConfiguration ConnectorConfig { get; internal set; } = null!;
     // public Card? Card { get; private set; }
-    public Buyer? Buyer { get; private set; }
-    public Address? BillingAddress { get; private set; }  // Changed from BillingAddress type
-    public Address? ShippingAddress { get; private set; } // Changed from ShippingAddress type
-    public ICollection<BasketItem> BasketItems { get; private set; } = new List<BasketItem>();
-    public ICollection<Refund> Refunds { get; private set; } = new List<Refund>();
-    public ICollection<Capture> Captures { get; private set; } = new List<Capture>();
+    public Buyer? Buyer { get; internal set; }
+    public Address? BillingAddress { get; internal set; }  // Changed from BillingAddress type
+    public Address? ShippingAddress { get; internal set; } // Changed from ShippingAddress type
+    public ICollection<BasketItem> BasketItems { get; internal set; } = new List<BasketItem>();
+    public ICollection<Refund> Refunds { get; internal set; } = new List<Refund>();
+    public ICollection<Capture> Captures { get; internal set; } = new List<Capture>();
     // public ICollection<TransactionProviderResponse> ProviderResponses { get; private set; } = new List<TransactionProviderResponse>();
     // public TransactionMetadata? Metadata { get; private set; }
     
-    private Transaction() { } // EF Core için
+    internal Transaction() { } // For EF Core and Testing
     
     public Transaction(
         Guid merchantId,

@@ -161,6 +161,9 @@ public static class DependencyInjection
         // Marketplace
         services.AddScoped<ISplitCalculator, Payment.Domain.Services.SplitCalculator>();
 
+        // Multi-Currency
+        services.AddScoped<IExchangeRateService, ExchangeRateService>();
+
         // Privacy & GDPR
         services.AddScoped<IAnonymizationService, AnonymizationService>();
         services.AddScoped<IUserDataExportService, UserDataExportService>();
