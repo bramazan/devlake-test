@@ -2,12 +2,21 @@ using MassTransit;
 using Payment.Infrastructure;
 using Payment.Infrastructure.Persistence;
 using Payment.Infrastructure.Saga;
+using Payment.Infrastructure.Services.Reconciliation;
 using Payment.Workflow.Consumers.Ledger;
+using Payment.Workflow.Workers;
 
 var builder = Host.CreateApplicationBuilder(args);
 
 // Infrastructure Services (DB, Repositories, etc.)
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Reconciliation Options (needed for worker)
+builder.Services.Configure<ReconciliationOptions>(
+    builder.Configuration.GetSection(ReconciliationOptions.SectionName));
+
+// Background Workers
+builder.Services.AddHostedService<ReconciliationWorker>();
 
 // MassTransit
 builder.Services.AddMassTransit(x =>
@@ -44,3 +53,4 @@ builder.Services.AddMassTransit(x =>
 
 var host = builder.Build();
 host.Run();
+

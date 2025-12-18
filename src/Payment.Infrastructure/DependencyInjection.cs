@@ -103,6 +103,11 @@ public static class DependencyInjection
             .AddPolicyHandler(ResiliencePolicies.GetRetryPolicy())
             .AddPolicyHandler(ResiliencePolicies.GetCircuitBreakerPolicy());
 
+        // Reconciliation
+        services.Configure<Payment.Infrastructure.Services.Reconciliation.ReconciliationOptions>(
+            configuration.GetSection(Payment.Infrastructure.Services.Reconciliation.ReconciliationOptions.SectionName));
+        services.AddScoped<IReconciliationService, Payment.Infrastructure.Services.Reconciliation.ReconciliationService>();
+
         return services;
     }
 
