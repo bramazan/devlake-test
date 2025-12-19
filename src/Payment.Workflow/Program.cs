@@ -50,8 +50,8 @@ builder.Services.AddMassTransit(x =>
         var rabbitMqConfig = builder.Configuration.GetSection("RabbitMQ");
         cfg.Host(rabbitMqConfig["HostName"], h =>
         {
-            h.Username(rabbitMqConfig["UserName"]);
-            h.Password(rabbitMqConfig["Password"]);
+            h.Username(rabbitMqConfig["UserName"] ?? "guest");
+            h.Password(rabbitMqConfig["Password"] ?? "guest");
         });
         
         cfg.UseDelayedMessageScheduler();

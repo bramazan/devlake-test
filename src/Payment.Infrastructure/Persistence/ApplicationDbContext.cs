@@ -156,37 +156,49 @@ public class ApplicationDbContext : DbContext, IAppDbContext
             entity.Property(e => e.BaseUrl).HasMaxLength(500).IsRequired();
             entity.Property(e => e.ExtraCredentials).HasColumnType("jsonb");
 
-            // Configure SecretValue as owned type
+            //Configure SecretValue as owned type
             entity.OwnsOne(e => e.ClientId, secret =>
             {
-                secret.Property(s => s.Value).IsRequired(false);
                 if (_encryptionService != null)
+                {  
+                    secret.Property("Value").HasConversion(new Converters.EncryptedStringConverter(_encryptionService)).IsRequired(false);
+                }
+                else
                 {
-                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                    secret.Property("Value").IsRequired(false);
                 }
             });
             entity.OwnsOne(e => e.ClientSecret, secret =>
             {
-                secret.Property(s => s.Value).IsRequired(false);
                 if (_encryptionService != null)
                 {
-                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                    secret.Property("Value").HasConversion(new Converters.EncryptedStringConverter(_encryptionService)).IsRequired(false);
+                }
+                else
+                {
+                    secret.Property("Value").IsRequired(false);
                 }
             });
             entity.OwnsOne(e => e.ApiKey, secret =>
             {
-                secret.Property(s => s.Value).IsRequired(false);
                 if (_encryptionService != null)
                 {
-                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                    secret.Property("Value").HasConversion(new Converters.EncryptedStringConverter(_encryptionService)).IsRequired(false);
+                }
+                else
+                {
+                    secret.Property("Value").IsRequired(false);
                 }
             });
             entity.OwnsOne(e => e.StoreKey, secret =>
             {
-                secret.Property(s => s.Value).IsRequired(false);
                 if (_encryptionService != null)
                 {
-                    secret.Property(s => s.Value).HasConversion(new Converters.SecretValueConverter(_encryptionService));
+                    secret.Property("Value").HasConversion(new Converters.EncryptedStringConverter(_encryptionService)).IsRequired(false);
+                }
+                else
+                {
+                    secret.Property("Value").IsRequired(false);
                 }
             });
 

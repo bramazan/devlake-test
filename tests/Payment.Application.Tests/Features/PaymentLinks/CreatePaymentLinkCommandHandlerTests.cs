@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Moq;
-using Moq;
 using Payment.Application.Features.PaymentLinks.Commands.CreatePaymentLink;
 using Payment.Application.Interfaces;
 using Payment.Domain.Entities;
@@ -47,8 +46,8 @@ public class CreatePaymentLinkCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
-        result.Value.LinkToken.Should().NotBeNullOrEmpty();
-        result.Value.PaymentUrl.Should().Contain(result.Value.LinkToken);
+        result.Value!.LinkToken.Should().NotBeNullOrEmpty();
+        result.Value!.PaymentUrl.Should().Contain(result.Value!.LinkToken);
         
         paymentLinks.Should().ContainSingle();
         paymentLinks.First().MerchantId.Should().Be(command.MerchantId);

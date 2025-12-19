@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using MassTransit;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Payment.Api.Infrastructure;
@@ -10,7 +11,6 @@ using Payment.Infrastructure;
 using Payment.Infrastructure.Logging;
 using Scalar.AspNetCore;
 using Serilog;
-using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Payment.Api.Infrastructure.HealthChecks;
 
@@ -91,25 +91,6 @@ try
             tags: new[] { "ready", "messaging" })
         .AddCheck<ConnectorHealthCheck>("connectors", tags: new[] { "ready", "connectors" });
 
-    // Health Checks UI
-    if (builder.Configuration.GetValue<bool>("HealthChecksUI:Enable", true))
-    {
-        var healthChecksUI = builder.Services.AddHealthChecksUI(setup =>
-        {
-            setup.SetEvaluationTimeInSeconds(30);
-            setup.MaximumHistoryEntriesPerEndpoint(50);
-        });
-
-        if (builder.Configuration.GetValue<bool>("HealthChecksUI:UseInMemoryStorage"))
-        {
-            healthChecksUI.AddInMemoryStorage();
-        }
-        else
-        {
-            healthChecksUI.AddPostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection")!);
-        }
-    }
-
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
 
@@ -154,6 +135,25 @@ try
 
     // Rate Limiting Configuration
     builder.Services.Configure<RateLimitOptions>(builder.Configuration.GetSection(RateLimitOptions.SectionName));
+
+    // MassTransit Configuration
+    builder.Services.AddMassTransit(x =>
+    {
+        // Configure Saga State Machine
+        x.AddSagaStateMachine<Payment.Infrastructure.Saga.PaymentSaga, Payment.Infrastructure.Saga.PaymentSagaState>()
+            .InMemoryRepository();
+
+        x.UsingRabbitMq((context, cfg) =>
+        {
+            cfg.Host(rabbitHost, ushort.Parse(rabbitPort), "/", h =>
+            {
+                h.Username(rabbitUser);
+                h.Password(rabbitPass);
+            });
+
+            cfg.ConfigureEndpoints(context);
+        });
+    });
 
     builder.Services.AddControllers();
     builder.Services.AddRazorPages();
@@ -227,13 +227,7 @@ try
 
     app.MapControllers();
 
-    if (app.Configuration.GetValue<bool>("HealthChecksUI:Enable", true))
-    {
-        app.MapHealthChecksUI(options =>
-        {
-            options.UIPath = "/health-dashboard";
-        });
-    }
+
 
     app.MapHealthChecks("/health/live", new HealthCheckOptions
     {
@@ -247,7 +241,8 @@ try
     
     app.MapHealthChecks("/health", new HealthCheckOptions
     {
-        ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+        Predicate = _ => true,
+        AllowCachingResponses = false
     });
 
     Log.Information("Payment API started successfully");

@@ -44,9 +44,23 @@ public class DeprecationMiddleware
         }
 
         // Check if any of the supported versions are deprecated
+        // Try both Map() approach and direct model check for compatibility
+        bool isDeprecated = false;
+        
+        // First try the Map approach (for real runtime scenarios)
         var mappedVersions = apiVersionMetadata.Map(ApiVersionMapping.Explicit | ApiVersionMapping.Implicit);
-        var isDeprecated = apiVersionMetadata.IsApiVersionNeutral == false && 
-                          mappedVersions.DeprecatedApiVersions.Any();
+        if (mappedVersions.DeprecatedApiVersions.Any())
+        {
+            isDeprecated = true;
+        }
+        
+        // Also check the direct model (for test scenarios where metadata is constructed directly)
+        if (!isDeprecated && !apiVersionMetadata.IsApiVersionNeutral)
+        {
+            // Access the deprecated versions from the mapped model's source
+            var model = apiVersionMetadata.Map(ApiVersionMapping.Explicit);
+            isDeprecated = model.DeprecatedApiVersions.Any();
+        }
 
         if (!isDeprecated)
         {

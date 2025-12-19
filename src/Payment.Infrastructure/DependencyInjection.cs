@@ -50,19 +50,28 @@ public static class DependencyInjection
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
         // Monitoring & Resilience
-        services.AddSingleton<IConnectorMetricsService, ConnectorMetricsService>();
+        services.AddScoped<IConnectorMetricsService, ConnectorMetricsService>();
 
         services.AddSingleton<IPolicyRegistry<string>, PolicyRegistry>(sp =>
         {
             var registry = new PolicyRegistry();
-            var metrics = sp.GetRequiredService<IConnectorMetricsService>();
-
+            
+            // Create policies without metrics service (which is scoped)
             void AddPolicies(string bankCode)
             {
-                // Retry Policy
-                registry.Add($"{bankCode}-Retry", ConnectorPolicyBuilder.CreateRetryPolicy(bankCode, metrics));
-                // Circuit Breaker Policy (Stateful)
-                registry.Add($"{bankCode}-CB", ConnectorPolicyBuilder.CreateCircuitBreakerPolicy(bankCode, metrics));
+                // Retry Policy - simple retry without metrics
+                var retryPolicy = Policy
+                    .Handle<HttpRequestException>()
+                    .WaitAndRetryAsync(3, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
+                    
+                registry.Add($"{bankCode}-Retry", retryPolicy);
+                
+                // Circuit Breaker Policy - with basic configuration
+                var circuitBreakerPolicy = Policy
+                    .Handle<HttpRequestException>()
+                    .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30));
+                    
+                registry.Add($"{bankCode}-CB", circuitBreakerPolicy);
             }
 
             AddPolicies("Nestpay");

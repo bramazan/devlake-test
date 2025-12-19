@@ -4,6 +4,7 @@ using Payment.Application.Features.Transactions.Queries;
 using Payment.Application.Interfaces;
 using Payment.Domain.Entities;
 using Payment.Domain.Enums;
+using Payment.Domain.ValueObjects;
 using Payment.Infrastructure.Persistence;
 using Xunit;
 
@@ -54,7 +55,7 @@ public class GetTransactionsQueryTests : IDisposable
 
         var transactions = new List<Transaction>
         {
-            new Transaction(merchant.Id, config.ConfigurationId, "ORD1", 100, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card) 
+            new Transaction(merchant.Id, config.ConfigurationId, "ORD1", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard) 
             { 
                 Id = Guid.NewGuid(), 
                 CreatedAt = DateTime.UtcNow.AddMinutes(-1),
@@ -64,7 +65,7 @@ public class GetTransactionsQueryTests : IDisposable
                 CardBrand = "Visa",
                 CardHolderName = "Test User"
             },
-            new Transaction(merchant.Id, config.ConfigurationId, "ORD2", 200, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card) 
+            new Transaction(merchant.Id, config.ConfigurationId, "ORD2", 200, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard) 
             { 
                 Id = Guid.NewGuid(), 
                 CreatedAt = DateTime.UtcNow.AddMinutes(-2),
@@ -74,7 +75,7 @@ public class GetTransactionsQueryTests : IDisposable
                 CardBrand = "Visa",
                 CardHolderName = "Test User"
             },
-            new Transaction(merchant.Id, config.ConfigurationId, "ORD3", 300, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card) 
+            new Transaction(merchant.Id, config.ConfigurationId, "ORD3", 300, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard) 
             { 
                 Id = Guid.NewGuid(), 
                 CreatedAt = DateTime.UtcNow.AddMinutes(-3),
@@ -96,13 +97,13 @@ public class GetTransactionsQueryTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Data.Items.Should().HaveCount(2);
-        result.Data.TotalCount.Should().Be(3);
-        result.Data.TotalPages.Should().Be(2);
+        result.Data!.Items.Should().HaveCount(2);
+        result.Data!.TotalCount.Should().Be(3);
+        result.Data!.TotalPages.Should().Be(2);
         
         // Sorting check (Default Descending)
-        result.Data.Items[0].Amount.Should().Be(100); // Created -1 min (Latest)
-        result.Data.Items[1].Amount.Should().Be(200); // Created -2 min
+        result.Data!.Items[0].Amount.Should().Be(100); // Created -1 min (Latest)
+        result.Data!.Items[1].Amount.Should().Be(200); // Created -2 min
     }
 
     [Fact]
@@ -127,7 +128,7 @@ public class GetTransactionsQueryTests : IDisposable
         _dbContext.ConnectorConfigurations.Add(config);
         await _dbContext.SaveChangesAsync();
 
-        var t1 = new Transaction(merchant.Id, config.ConfigurationId, "ORD4", 100, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card)
+        var t1 = new Transaction(merchant.Id, config.ConfigurationId, "ORD4", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
         {
             Id = Guid.NewGuid(),
             Status = TransactionStatus.Completed,
@@ -137,7 +138,7 @@ public class GetTransactionsQueryTests : IDisposable
             CardBrand = "Visa",
             CardHolderName = "Test User"
         };
-        var t2 = new Transaction(merchant.Id, config.ConfigurationId, "ORD5", 100, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card)
+        var t2 = new Transaction(merchant.Id, config.ConfigurationId, "ORD5", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
         {
             Id = Guid.NewGuid(),
             Status = TransactionStatus.Failed,
@@ -158,8 +159,8 @@ public class GetTransactionsQueryTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Data.Items.Should().HaveCount(1);
-        result.Data.Items[0].Status.Should().Be(TransactionStatus.Completed);
+        result.Data!.Items.Should().HaveCount(1);
+        result.Data!.Items[0].Status.Should().Be(TransactionStatus.Completed);
     }
 
     [Fact]
@@ -185,7 +186,7 @@ public class GetTransactionsQueryTests : IDisposable
         await _dbContext.SaveChangesAsync();
 
         var now = DateTime.UtcNow;
-        var t1 = new Transaction(merchant.Id, config.ConfigurationId, "ORD6", 100, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card)
+        var t1 = new Transaction(merchant.Id, config.ConfigurationId, "ORD6", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
         {
             Id = Guid.NewGuid(),
             CreatedAt = now.AddDays(-5),
@@ -195,7 +196,7 @@ public class GetTransactionsQueryTests : IDisposable
             CardBrand = "Visa",
             CardHolderName = "Test User"
         };
-        var t2 = new Transaction(merchant.Id, config.ConfigurationId, "ORD7", 100, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card)
+        var t2 = new Transaction(merchant.Id, config.ConfigurationId, "ORD7", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
         {
             Id = Guid.NewGuid(),
             CreatedAt = now.AddDays(-2),
@@ -205,7 +206,7 @@ public class GetTransactionsQueryTests : IDisposable
             CardBrand = "Visa",
             CardHolderName = "Test User"
         };
-        var t3 = new Transaction(merchant.Id, config.ConfigurationId, "ORD8", 100, "TRY", OperationType.Sale, PaymentType.Direct, PaymentMethod.Card)
+        var t3 = new Transaction(merchant.Id, config.ConfigurationId, "ORD8", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
         {
             Id = Guid.NewGuid(),
             CreatedAt = now,
@@ -230,7 +231,7 @@ public class GetTransactionsQueryTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Data.Items.Should().HaveCount(1);
-        result.Data.Items[0].CreatedAt.Should().BeCloseTo(now.AddDays(-2), TimeSpan.FromSeconds(1));
+        result.Data!.Items.Should().HaveCount(1);
+        result.Data!.Items[0].CreatedAt.Should().BeCloseTo(now.AddDays(-2), TimeSpan.FromSeconds(1));
     }
 }

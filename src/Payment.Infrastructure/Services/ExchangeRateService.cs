@@ -37,7 +37,7 @@ public class ExchangeRateService : IExchangeRateService
         var rateResult = await GetExchangeRateAsync(fromCurrency, toCurrency, ct);
         if (!rateResult.IsSuccess)
         {
-            return Result<decimal>.Failure(rateResult.Error);
+            return Result<decimal>.Failure(rateResult.Error!, rateResult.ErrorCode!, rateResult.ErrorCategory!);
         }
 
         var convertedAmount = amount * rateResult.Value;
