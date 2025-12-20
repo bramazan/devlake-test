@@ -30,12 +30,12 @@ public class AdminBinController : ControllerBase
         return BadRequest(result.Error);
     }
 
-    [HttpPut("{binCode}")]
-    public async Task<IActionResult> UpdateBin(string binCode, [FromBody] UpdateBinCommand command)
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateBin(Guid id, [FromBody] UpdateBinCommand command)
     {
-        if (binCode != command.BinCode)
+        if (id != command.Id)
         {
-            return BadRequest("Bin code mismatch.");
+            return BadRequest("Bin ID mismatch.");
         }
 
         var result = await _sender.Send(command);
@@ -50,10 +50,10 @@ public class AdminBinController : ControllerBase
         return BadRequest(result.Error);
     }
 
-    [HttpDelete("{binCode}")]
-    public async Task<IActionResult> DeleteBin(string binCode)
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteBin(Guid id)
     {
-        var command = new DeleteBinCommand(binCode);
+        var command = new DeleteBinCommand(id);
         var result = await _sender.Send(command);
         
         if (result.IsSuccess)

@@ -4,7 +4,8 @@ using Payment.Contract.Common;
 namespace Payment.Application.Features.Bins.Commands.CreateBin;
 
 public record CreateBinCommand(
-    string BinCode,
+    long BinRangeMin,
+    long BinRangeMax,
     string BankCode,
     string CardBrand,
     string CardType,

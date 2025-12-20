@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Payment.Application.Features.Bins.Commands.DeleteBin;
 
-public record DeleteBinCommand(string BinCode) : IRequest<Result<Unit>>;
+public record DeleteBinCommand(Guid Id) : IRequest<Result<Unit>>;
 
 public class DeleteBinCommandHandler : IRequestHandler<DeleteBinCommand, Result<Unit>>
 {
@@ -18,7 +18,7 @@ public class DeleteBinCommandHandler : IRequestHandler<DeleteBinCommand, Result<
 
     public async Task<Result<Unit>> Handle(DeleteBinCommand request, CancellationToken cancellationToken)
     {
-        var bin = await _context.Bins.FirstOrDefaultAsync(b => b.BinCode == request.BinCode, cancellationToken);
+        var bin = await _context.Bins.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bin == null)
         {
              return Result<Unit>.Failure("Bin not found.", "Bin.NotFound", "NotFound");

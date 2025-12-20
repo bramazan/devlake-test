@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Payment.Application.Interfaces;
 using Payment.Contract.Common;
 using Payment.Domain.Entities;
@@ -16,25 +17,32 @@ public class CreateBinCommandHandler : IRequestHandler<CreateBinCommand, Result<
 
     public async Task<Result<Guid>> Handle(CreateBinCommand request, CancellationToken cancellationToken)
     {
-        // Check duplication
-        // Need to check if BinCode exists.
-        // _context.Bins...
-        
-        // Let's use IRepository if it exists and works. DependencyInjection says: services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
-        // But logic is cleaner with DbContext for "AnyAsync".
-        
-        // I will use IAppDbContext (which is ApplicationDbContext interface).
-        
-        // Wait, IAppDbContext definition?
-        // I'll assume it exposes DbSet<Bin> Bins.
+        // Check for overlapping ranges
+        var overlappingRange = await _context.Bins
+            .Where(b =>
+                // Check if new range overlaps with existing range
+                (request.BinRangeMin >= b.BinRangeMin && request.BinRangeMin <= b.BinRangeMax) ||
+                (request.BinRangeMax >= b.BinRangeMin && request.BinRangeMax <= b.BinRangeMax) ||
+                (request.BinRangeMin <= b.BinRangeMin && request.BinRangeMax >= b.BinRangeMax)
+            )
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var existing = _context.Bins.FirstOrDefault(b => b.BinCode == request.BinCode);
-        if (existing != null)
+        if (overlappingRange != null)
         {
-             return Result<Guid>.Failure("Bin code already exists.", "Bin.Duplicate", "Conflict");
+            return Result<Guid>.Failure(
+                $"BIN range {request.BinRangeMin}-{request.BinRangeMax} overlaps with existing range {overlappingRange.BinRangeMin}-{overlappingRange.BinRangeMax}.",
+                "Bin.RangeOverlap",
+                "Conflict");
         }
 
-        var bin = new Bin(request.BinCode, request.BankCode, request.CardBrand, request.CardType, request.IsCommercial, request.IsTurkish);
+        var bin = new Bin(
+            request.BinRangeMin,
+            request.BinRangeMax,
+            request.BankCode,
+            request.CardBrand,
+            request.CardType,
+            request.IsCommercial,
+            request.IsTurkish);
 
         _context.Bins.Add(bin);
         await _context.SaveChangesAsync(cancellationToken);

@@ -179,11 +179,13 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("bank_code");
 
-                    b.Property<string>("BinCode")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)")
-                        .HasColumnName("bin_code");
+                    b.Property<long>("BinRangeMax")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bin_range_max");
+
+                    b.Property<long>("BinRangeMin")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bin_range_min");
 
                     b.Property<string>("CardBrand")
                         .IsRequired()
@@ -216,11 +218,13 @@ namespace Payment.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_bins");
 
-                    b.HasIndex("BinCode")
-                        .IsUnique()
-                        .HasDatabaseName("ix_bins_bin_code");
+                    b.HasIndex("BinRangeMin", "BinRangeMax")
+                        .HasDatabaseName("IX_Bins_BinRange");
 
-                    b.ToTable("bins", (string)null);
+                    b.ToTable("bins", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Bins_RangeValid", "[BinRangeMin] <= [BinRangeMax]");
+                        });
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.Buyer", b =>

@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Payment.Application.Features.Bins.Commands.UpdateBin;
 
 public record UpdateBinCommand(
-    string BinCode,
+    Guid Id,
+    long BinRangeMin,
+    long BinRangeMax,
     string BankCode,
     string CardBrand,
     string CardType,
@@ -26,13 +28,39 @@ public class UpdateBinCommandHandler : IRequestHandler<UpdateBinCommand, Result<
 
     public async Task<Result<Guid>> Handle(UpdateBinCommand request, CancellationToken cancellationToken)
     {
-        var bin = await _context.Bins.FirstOrDefaultAsync(b => b.BinCode == request.BinCode, cancellationToken);
+        var bin = await _context.Bins.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bin == null)
         {
             return Result<Guid>.Failure("Bin not found.", "Bin.NotFound", "NotFound");
         }
 
-        bin.Update(request.BankCode, request.CardBrand, request.CardType, request.IsCommercial, request.IsTurkish);
+        // Check for overlapping ranges (excluding current bin)
+        var overlappingRange = await _context.Bins
+            .Where(b => b.Id != request.Id &&
+                (
+                    (request.BinRangeMin >= b.BinRangeMin && request.BinRangeMin <= b.BinRangeMax) ||
+                    (request.BinRangeMax >= b.BinRangeMin && request.BinRangeMax <= b.BinRangeMax) ||
+                    (request.BinRangeMin <= b.BinRangeMin && request.BinRangeMax >= b.BinRangeMax)
+                )
+            )
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (overlappingRange != null)
+        {
+            return Result<Guid>.Failure(
+                $"BIN range {request.BinRangeMin}-{request.BinRangeMax} overlaps with existing range {overlappingRange.BinRangeMin}-{overlappingRange.BinRangeMax}.",
+                "Bin.RangeOverlap",
+                "Conflict");
+        }
+
+        bin.Update(
+            request.BinRangeMin,
+            request.BinRangeMax,
+            request.BankCode,
+            request.CardBrand,
+            request.CardType,
+            request.IsCommercial,
+            request.IsTurkish);
         
         await _context.SaveChangesAsync(cancellationToken);
 

@@ -37,20 +37,27 @@ public class BinService : IBinService
             }
         }
 
-        // 2. Try DB
+        // 2. Parse BIN to long for range query
+        if (!long.TryParse(binCode, out long binNumber))
+        {
+            return Result<BinDto>.Failure($"Invalid BIN format: {binCode}", "Bin.InvalidFormat", "Validation");
+        }
+
+        // 3. Try 8-digit or 6-digit exact match first
         var bin = await _context.Bins
             .AsNoTracking()
-            .FirstOrDefaultAsync(b => b.BinCode == binCode, cancellationToken);
+            .FirstOrDefaultAsync(b => binNumber >= b.BinRangeMin && binNumber <= b.BinRangeMax, cancellationToken);
 
-        if (bin == null)
+        // 4. If not found and input is 8-digit, try 6-digit prefix
+        if (bin == null && binCode.Length == 8)
         {
-             if (binCode.Length == 8)
-             {
-                 var bin6 = binCode.Substring(0, 6);
-                 bin = await _context.Bins
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(b => b.BinCode == bin6, cancellationToken);
-             }
+            var bin6Str = binCode.Substring(0, 6);
+            if (long.TryParse(bin6Str, out long bin6Number))
+            {
+                bin = await _context.Bins
+                   .AsNoTracking()
+                   .FirstOrDefaultAsync(b => bin6Number >= b.BinRangeMin && bin6Number <= b.BinRangeMax, cancellationToken);
+            }
         }
 
         if (bin == null)
@@ -66,7 +73,7 @@ public class BinService : IBinService
 
         var binDto = new BinDto
         {
-            BinCode = bin.BinCode,
+            BinCode = binCode, // Return the queried BIN code for backward compatibility
             BankCode = bin.BankCode,
             BankName = bankName,
             CardBrand = bin.CardBrand,
@@ -75,7 +82,7 @@ public class BinService : IBinService
             IsTurkish = bin.IsTurkish
         };
 
-        // 3. Set Cache (24h)
+        // 5. Set Cache (24h)
         var cacheOptions = new DistributedCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(24)

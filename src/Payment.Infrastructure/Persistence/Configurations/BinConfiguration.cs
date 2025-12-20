@@ -11,12 +11,18 @@ public class BinConfiguration : IEntityTypeConfiguration<Bin>
 
         builder.HasKey(e => e.Id);
 
-        builder.Property(e => e.BinCode)
-            .HasMaxLength(8)
+        builder.Property(e => e.BinRangeMin)
             .IsRequired();
 
-        builder.HasIndex(e => e.BinCode)
-            .IsUnique();
+        builder.Property(e => e.BinRangeMax)
+            .IsRequired();
+
+        // Composite index for efficient range queries
+        builder.HasIndex(e => new { e.BinRangeMin, e.BinRangeMax })
+            .HasDatabaseName("IX_Bins_BinRange");
+
+        // Check constraint to ensure Min <= Max
+        builder.ToTable(t => t.HasCheckConstraint("CK_Bins_RangeValid", "[BinRangeMin] <= [BinRangeMax]"));
 
         builder.Property(e => e.BankCode)
             .HasMaxLength(20)
