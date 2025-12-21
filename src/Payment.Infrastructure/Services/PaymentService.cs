@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Payment.Application.Interfaces;
 using Payment.Contract.Common;
@@ -57,7 +58,10 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.InvalidRequest, "Invalid MerchantId format", ErrorCategories.Validation);
             }
 
-            var merchant = await _merchantRepository.GetByIdAsync(merchantId, ct);
+            var merchant = await _dbContext.Merchants
+                .Include(m => m.SplitRules)
+                .FirstOrDefaultAsync(m => m.Id == merchantId, ct);
+
             if (merchant == null || !merchant.IsActive)
             {
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.MerchantNotFound, "Merchant not found or inactive", ErrorCategories.Validation);
@@ -86,9 +90,24 @@ public class PaymentService : IPaymentService
             }
 
             var targetConnectorCode = routingResult.Value.First();
+            
+            // Get active connector configurations
             var connectorConfigs = await _connectorConfigRepository.GetAllAsync(ct);
-            var connectorConfig = connectorConfigs.FirstOrDefault(c => c.Connector?.Name == targetConnectorCode && c.IsActive) 
-                                 ?? connectorConfigs.FirstOrDefault(c => c.IsActive); // Fallback
+            var activeConfigs = connectorConfigs.Where(c => c.IsActive).ToList();
+            
+            // Get all connectors and create a lookup dictionary
+            var allConnectors = await _dbContext.Connectors.ToListAsync(ct);
+            var connectorLookup = allConnectors.ToDictionary(c => c.ConnectorId);
+            
+            // Find matching connector config
+            var connectorConfig = activeConfigs.FirstOrDefault(c => 
+            {
+                if (c.ConnectorId > 0 && connectorLookup.TryGetValue(c.ConnectorId, out var connector))
+                {
+                    return connector.Name == targetConnectorCode;
+                }
+                return false;
+            }) ?? activeConfigs.FirstOrDefault(); // Fallback
 
             if (connectorConfig == null)
             {

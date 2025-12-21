@@ -979,7 +979,7 @@ namespace Payment.Infrastructure.Migrations
                     b.HasIndex("MerchantId")
                         .HasDatabaseName("ix_payment_links_merchant_id");
 
-                    b.ToTable("PaymentLinks", (string)null);
+                    b.ToTable("payment_links", (string)null);
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.Refund", b =>
@@ -1626,7 +1626,7 @@ namespace Payment.Infrastructure.Migrations
                     b.HasIndex("TransactionId")
                         .HasDatabaseName("ix_transaction_splits_transaction_id");
 
-                    b.ToTable("TransactionSplits", (string)null);
+                    b.ToTable("transaction_splits", (string)null);
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.WebhookOutboxMessage", b =>
@@ -2042,7 +2042,7 @@ namespace Payment.Infrastructure.Migrations
                             b1.HasIndex("MerchantId")
                                 .HasDatabaseName("ix_split_rules_merchant_id");
 
-                            b1.ToTable("SplitRules", (string)null);
+                            b1.ToTable("split_rules", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("MerchantId")

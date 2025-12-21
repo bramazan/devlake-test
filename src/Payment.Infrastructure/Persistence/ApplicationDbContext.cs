@@ -220,7 +220,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
         // TransactionSplit configuration
         modelBuilder.Entity<TransactionSplit>(entity =>
         {
-            entity.ToTable("TransactionSplits");
+            entity.ToTable("transaction_splits");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.PlatformAmount).HasColumnType("decimal(18,2)");
             entity.Property(e => e.SubMerchantAmount).HasColumnType("decimal(18,2)");
@@ -233,7 +233,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
         {
             entity.OwnsMany(m => m.SplitRules, a =>
             {
-                a.ToTable("SplitRules");
+                a.ToTable("split_rules");
                 a.WithOwner().HasForeignKey("MerchantId");
                 a.Property<Guid>("Id");
                 a.HasKey("Id");

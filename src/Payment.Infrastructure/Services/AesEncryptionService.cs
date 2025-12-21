@@ -72,20 +72,18 @@ public class AesEncryptionService : IEncryptionService
         byte[] combined;
         try 
         {
-             combined = Convert.FromBase64String(cipherTextBase64);
+            combined = Convert.FromBase64String(cipherTextBase64);
         }
         catch
         {
-            // If it's not base64, assume it's plaintext (migration scenario) or handle error
-            // For security, we should fail, but for practicality during migration/mixed state:
-            // return cipherTextBase64; 
-            // Better to fail if strict. Let's fail.
-            throw new CryptographicException("Invalid ciphertext format.");
+            // If it's not base64, assume it's plaintext (migration/seed data scenario)
+            return cipherTextBase64;
         }
 
         if (combined.Length < 12 + 16) // Min length: Nonce + Tag (empty payload)
         {
-             throw new CryptographicException("Ciphertext too short.");
+             // Too short to be encrypted, assume plaintext
+             return cipherTextBase64;
         }
 
         var nonce = new byte[12];
@@ -103,7 +101,7 @@ public class AesEncryptionService : IEncryptionService
         {
             aes.Decrypt(nonce, cipherText, tag, plainBytes);
         }
-        catch (CryptographicException)
+        catch (CryptographicException ex)
         {
             throw new CryptographicException("Decryption failed. Data corrupted or wrong key.");
         }

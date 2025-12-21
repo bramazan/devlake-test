@@ -60,15 +60,17 @@ public static class DependencyInjection
             void AddPolicies(string bankCode)
             {
                 // Retry Policy - simple retry without metrics
-                var retryPolicy = Policy
+                var retryPolicy = Policy<HttpResponseMessage>
                     .Handle<HttpRequestException>()
+                    .OrResult(msg => !msg.IsSuccessStatusCode)
                     .WaitAndRetryAsync(3, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)));
                     
                 registry.Add($"{bankCode}-Retry", retryPolicy);
                 
                 // Circuit Breaker Policy - with basic configuration
-                var circuitBreakerPolicy = Policy
+                var circuitBreakerPolicy = Policy<HttpResponseMessage>
                     .Handle<HttpRequestException>()
+                    .OrResult(msg => !msg.IsSuccessStatusCode)
                     .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30));
                     
                 registry.Add($"{bankCode}-CB", circuitBreakerPolicy);
@@ -85,6 +87,8 @@ public static class DependencyInjection
 
             return registry;
         });
+
+        services.AddSingleton<IReadOnlyPolicyRegistry<string>>(sp => sp.GetRequiredService<IPolicyRegistry<string>>());
 
         // Connectors
         services.AddTransient<SimulatedPaymentConnector>();

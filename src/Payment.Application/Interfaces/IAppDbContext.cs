@@ -20,6 +20,7 @@ public interface IAppDbContext
     DbSet<TransactionSplit> TransactionSplits { get; }
     DbSet<DeadLetterMessage> DeadLetterMessages { get; }
     DbSet<PaymentLink> PaymentLinks { get; }
+    DbSet<Connector> Connectors { get; }
     
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -8,7 +8,7 @@ public class PaymentLinkConfiguration : IEntityTypeConfiguration<PaymentLink>
 {
     public void Configure(EntityTypeBuilder<PaymentLink> builder)
     {
-        builder.ToTable("PaymentLinks");
+        builder.ToTable("payment_links");
 
         builder.HasKey(e => e.Id);
 
