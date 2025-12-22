@@ -10,6 +10,21 @@ public class BuyerConfiguration : IEntityTypeConfiguration<Buyer>
     {
         builder.HasKey(b => b.Id);
         
+        // Merchant's customer reference
+        builder.Property(b => b.ExternalBuyerId)
+            .HasMaxLength(100);
+        
+        // Personal info
+        builder.Property(b => b.Name)
+            .HasMaxLength(100);
+        
+        builder.Property(b => b.Surname)
+            .HasMaxLength(100);
+        
+        builder.Property(b => b.IdentityNumber)
+            .HasMaxLength(11);  // TC Kimlik = 11 digits
+        
+        // Contact info
         builder.Property(b => b.Email)
             .HasMaxLength(255);
         
@@ -39,5 +54,8 @@ public class BuyerConfiguration : IEntityTypeConfiguration<Buyer>
         // Indexes
         builder.HasIndex(b => b.Email);
         builder.HasIndex(b => b.TransactionId);
+        builder.HasIndex(b => b.ExternalBuyerId);  // For merchant lookups
+        builder.HasIndex(b => b.IdentityNumber);   // For fraud detection
     }
 }
+

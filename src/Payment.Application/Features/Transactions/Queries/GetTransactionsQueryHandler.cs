@@ -71,6 +71,7 @@ public class GetTransactionsQueryHandler : IRequestHandler<GetTransactionsQuery,
         var page = request.Page < 1 ? 1 : request.Page;
 
         var items = await query
+            .Include(t => t.Details)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(t => new TransactionDto
@@ -86,7 +87,7 @@ public class GetTransactionsQueryHandler : IRequestHandler<GetTransactionsQuery,
                 MaskedCardNumber = t.MaskedCardNumber,
                 CardBrand = t.CardBrand,
                 CreatedAt = t.CreatedAt,
-                ErrorMessage = t.ErrorMessage
+                ErrorMessage = t.Details != null ? t.Details.ErrorMessage : null
             })
             .ToListAsync(cancellationToken);
 

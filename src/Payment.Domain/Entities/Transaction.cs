@@ -33,25 +33,6 @@ public class Transaction : BaseEntity, IAggregateRoot
     public string CardBrand { get; internal set; } = string.Empty;
     public string CardHolderName { get; internal set; } = string.Empty;
     
-    // Error Info
-    public string? ErrorCode { get; private set; }
-    public string? ErrorMessage { get; private set; }
-    
-    // 3D Secure Fields
-    public string? ThreeDSessionId { get; private set; }
-    public DateTime? ThreeDInitiatedAt { get; private set; }
-    public DateTime? ThreeDCompletedAt { get; private set; }
-    
-    // 3D Secure Callback Data
-    public string? Cavv { get; private set; }
-    public string? Eci { get; private set; }
-    public string? Xid { get; private set; }
-    public string? MdStatus { get; private set; }
-    
-    // Void/Cancel Fields
-    public DateTime? VoidedAt { get; private set; }
-    public string? VoidReason { get; private set; }
-    
     // Refund Fields (calculated at runtime: IsPartiallyRefunded = TotalRefundedAmount > 0 && TotalRefundedAmount < Amount)
     public decimal TotalRefundedAmount { get; private set; } = 0;  // DECIMAL(19,4)
     
@@ -164,71 +145,43 @@ public class Transaction : BaseEntity, IAggregateRoot
     public void MarkAsFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
     {
         Status = TransactionStatus.Failed;
-        ErrorCode = errorCode;
-        ErrorMessage = errorMessage;
+        // Error details are now stored in TransactionDetails entity
         UpdatedBy = updatedBy;
 
         AddDomainEvent(new Events.PaymentFailedEvent(Id, MerchantId, errorCode, errorMessage));
     }
     
-    public void MarkAsCanceled(Guid? updatedBy = null)
-    {
-        Status = TransactionStatus.Canceled;
-        UpdatedBy = updatedBy;
-    }
-    
-    // 3D Secure Domain Methods (NOTE: 3D Secure state is now tracked via is_3d_secure and TransactionDetails)
-    
     /// <summary>
-    /// Initiates 3D Secure flow. Status remains Processing.
-    /// 3D Secure state is tracked in TransactionDetails entity.
+    /// Marks transaction as canceled/voided. Can only cancel Authorized or Completed transactions within 24 hours.
+    /// Note: Void details (reason, timestamp) should be tracked in TransactionDetails.
     /// </summary>
-    public void InitThreeDS(string sessionId, Guid? updatedBy = null)
+    public void MarkAsCanceled(string? reason = null, Guid? updatedBy = null)
     {
-        if (Status != TransactionStatus.Created && Status != TransactionStatus.Processing)
-            throw new InvalidOperationException($"Cannot init 3DS from status {Status}");
-        
-        ThreeDSessionId = sessionId;
-        ThreeDInitiatedAt = DateTime.UtcNow;
-        Status = TransactionStatus.Processing;
-        UpdatedBy = updatedBy;
-    }
-    
-    /// <summary>
-    /// Sets 3D Secure callback data from bank response
-    /// </summary>
-    public void SetThreeDSecureData(string? cavv, string? eci, string? xid, string? mdStatus)
-    {
-        Cavv = cavv;
-        Eci = eci;
-        Xid = xid;
-        MdStatus = mdStatus;
-        ThreeDCompletedAt = DateTime.UtcNow;
-    }
-    
-    // Void/Cancel Domain Methods
-    
-    /// <summary>
-    /// Marks transaction as canceled/voided. Can only cancel Authorized or Completed transactions within 24 hours of creation.
-    /// Note: Voided status was merged into Canceled as per DB design v2.
-    /// </summary>
-    /// <param name="reason">Reason for canceling the transaction</param>
-    /// <param name="updatedBy">User who initiated the cancel operation</param>
-    public void MarkAsVoided(string? reason, Guid? updatedBy = null)
-    {
-        if (Status != TransactionStatus.Authorized && Status != TransactionStatus.Completed)
-            throw new InvalidOperationException($"Cannot cancel transaction in status {Status}. Only Authorized or Completed transactions can be canceled.");
+        if (Status != TransactionStatus.Authorized && Status != TransactionStatus.Completed && Status != TransactionStatus.Processing)
+            throw new InvalidOperationException($"Cannot cancel transaction in status {Status}. Only Authorized, Processing, or Completed transactions can be canceled.");
         
         var timeSinceCreation = DateTime.UtcNow - CreatedAt;
         if (timeSinceCreation.TotalHours > 24)
             throw new InvalidOperationException("Cannot cancel transaction after EOD (24 hours). Use refund instead.");
         
         Status = TransactionStatus.Canceled;
-        VoidedAt = DateTime.UtcNow;
-        VoidReason = reason;
         UpdatedBy = updatedBy;
         
         AddDomainEvent(new Events.PaymentVoidedEvent(Id, MerchantId, Amount, Currency, reason));
+    }
+    
+    /// <summary>
+    /// Initiates 3D Secure flow. Status set to Processing.
+    /// 3D Secure details are now tracked entirely in TransactionDetails entity.
+    /// </summary>
+    public void InitThreeDS(Guid? updatedBy = null)
+    {
+        if (Status != TransactionStatus.Created && Status != TransactionStatus.Processing)
+            throw new InvalidOperationException($"Cannot init 3DS from status {Status}");
+        
+        Is3DSecure = true;
+        Status = TransactionStatus.Processing;
+        UpdatedBy = updatedBy;
     }
     
     // Refund Domain Methods

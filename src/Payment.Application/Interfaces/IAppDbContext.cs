@@ -25,6 +25,8 @@ public interface IAppDbContext
     DbSet<Buyer> Buyers { get; }
     DbSet<City> Cities { get; }
     DbSet<TransactionDetails> TransactionDetails { get; }
+    DbSet<BasketItem> BasketItems { get; }
+    DbSet<ApiLog> ApiLogs { get; }
     
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

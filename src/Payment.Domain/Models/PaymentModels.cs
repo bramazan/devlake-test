@@ -30,6 +30,9 @@ public class PaymentResponse
     public CardInfo? Card { get; set; }
     public DateTime Timestamp { get; set; }
     public PaymentError? Error { get; set; }
+    
+    /// <summary>Raw response from connector for debugging/compliance</summary>
+    public string? RawResponse { get; set; }
 }
 
 public class PaymentError

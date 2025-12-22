@@ -127,27 +127,33 @@ public class PaymentService : IPaymentService
             var transaction = new Transaction(
                 merchantId: merchant.Id,
                 connectorConfigId: connectorConfig.ConfigurationId,
-                orderId: request.Order?.Id ?? Guid.NewGuid().ToString(),
+                orderId: request.BasketId ?? Guid.NewGuid().ToString(),
                 amount: request.Amount.Amount,
                 currency: request.Amount.Currency,
                 operationType: OperationType.Sale,
                 paymentType: PaymentType.Card,
                 installmentCount: request.Installment,
                 is3DSecure: false,
-                externalId: request.TransactionId,
+                externalId: request.ExternalId,
                 bankCode: connectorConfig.Connector?.Bank?.Code,
                 maskedCardNumber: maskedPan,
                 cardBrand: cardBrand,
-                cardHolderName: cardHolderName
+                cardHolderName: cardHolderName,
+                description: request.Description
             );
 
-            if (request.Customer != null)
+            // Create buyer if provided (optional - for fraud detection)
+            if (request.Buyer != null)
             {
                 var buyer = new Buyer(
-                    email: request.Customer.Email,
-                    phone: request.Customer.Phone,
-                    ipAddress: request.Customer.Ip,
-                    transactionId: transaction.Id
+                    email: request.Buyer.Email,
+                    phone: request.Buyer.Phone,
+                    ipAddress: request.Buyer.IpAddress,
+                    transactionId: transaction.Id,
+                    externalBuyerId: request.Buyer.Id,
+                    name: request.Buyer.Name,
+                    surname: request.Buyer.Surname,
+                    identityNumber: request.Buyer.IdentityNumber
                 );
                 
                 // Add billing address if provided
@@ -157,14 +163,45 @@ public class PaymentService : IPaymentService
                         AddressType.Billing,
                         request.BillingAddress.City ?? "34", // Default Istanbul
                         request.BillingAddress.Address ?? "Unknown",
-                        request.BillingAddress.ContactName
+                        request.BillingAddress.ContactName,
+                        request.BillingAddress.PostalCode
                     );
                     _dbContext.Addresses.Add(billingAddress);
                     buyer.SetBillingAddress(billingAddress);
                 }
                 
+                // Add shipping address if provided
+                if (request.ShippingAddress != null)
+                {
+                    var shippingAddress = new Address(
+                        AddressType.Shipping,
+                        request.ShippingAddress.City ?? "34",
+                        request.ShippingAddress.Address ?? "Unknown",
+                        request.ShippingAddress.ContactName,
+                        request.ShippingAddress.PostalCode
+                    );
+                    _dbContext.Addresses.Add(shippingAddress);
+                    buyer.SetShippingAddress(shippingAddress);
+                }
+                
                 _dbContext.Buyers.Add(buyer);
                 transaction.SetBuyer(buyer);
+            }
+            
+            // Add basket items if provided (optional - for fraud detection/analytics)
+            if (request.BasketItems?.Any() == true)
+            {
+                foreach (var item in request.BasketItems)
+                {
+                    var basketItem = new BasketItem(
+                        transactionId: transaction.Id,
+                        name: item.Name,
+                        price: item.Price,
+                        quantity: item.Quantity,
+                        externalId: item.Id
+                    );
+                    _dbContext.BasketItems.Add(basketItem);
+                }
             }
 
             await _transactionRepository.AddAsync(transaction, ct);
@@ -174,7 +211,7 @@ public class PaymentService : IPaymentService
             // Map Contract Request to Domain Request
             var domainRequest = new DomainModel.PaymentRequest
             {
-                TransactionId = request.TransactionId,
+                TransactionId = transaction.Id.ToString(),
                 MerchantId = request.MerchantId,
                 Amount = request.Amount,
                 Installment = request.Installment,
@@ -186,13 +223,13 @@ public class PaymentService : IPaymentService
                     ExpireYear = request.Card.ExpireYear,
                     Cvv = request.Card.Cvv
                 },
-                Buyer = request.Customer != null ? new DomainModel.BuyerInfo
+                Buyer = request.Buyer != null ? new DomainModel.BuyerInfo
                 {
-                    Id = request.Customer.Id,
-                    Name = request.Customer.Name,
-                    Email = request.Customer.Email,
-                    Phone = request.Customer.Phone,
-                    Ip = request.Customer.Ip
+                    Id = request.Buyer.Id,
+                    Name = request.Buyer.Name,
+                    Email = request.Buyer.Email,
+                    Phone = request.Buyer.Phone,
+                    Ip = request.Buyer.IpAddress
                 } : null,
                 // Map other fields as needed
             };
@@ -248,16 +285,72 @@ public class PaymentService : IPaymentService
                 );
             }
 
+            // Create and populate TransactionDetails with provider references
+            var transactionDetails = TransactionDetails.Create(transaction.Id);
+            if (resultData.Response != null)
+            {
+                transactionDetails.SetProviderReferences(
+                    resultData.Response.ConnectorPaymentId,
+                    resultData.Response.AuthCode,
+                    resultData.Response.HostReference
+                );
+                
+                // Store raw provider response for debugging/compliance
+                if (!string.IsNullOrEmpty(resultData.Response.RawResponse))
+                {
+                    transactionDetails.SetProviderRawResponse(resultData.Response.RawResponse);
+                }
+                
+                // Store error info if failed
+                if (!resultData.Response.IsSuccess && resultData.Response.Error != null)
+                {
+                    transactionDetails.SetError(
+                        resultData.Response.Error.Code ?? "UNKNOWN",
+                        resultData.Response.Error.Message ?? "Unknown error"
+                    );
+                }
+            }
+            
+            // Set buyer IP if available
+            if (!string.IsNullOrEmpty(request.Buyer?.IpAddress))
+            {
+                transactionDetails.SetIpAddress(request.Buyer.IpAddress);
+            }
+            
+            _dbContext.TransactionDetails.Add(transactionDetails);
+            
             _transactionRepository.Update(transaction);
             await _dbContext.SaveChangesAsync(ct);
 
-            // 9. Return Response
+            // 9. Return Response - populate all fields for enterprise API quality
             if (resultData.Response != null)
             {
+                // Extract BIN and last 4 digits
+                var binNumber = pan.Length >= 6 ? pan[..6] : null;
+                var last4 = pan.Length >= 4 ? pan[^4..] : null;
+                
                 var contractResponse = new ContractV1.PaymentResponse
                 {
                     IsSuccess = resultData.Response.IsSuccess,
                     TransactionId = transaction.Id.ToString(),
+                    ExternalId = request.ExternalId,
+                    PaymentId = transaction.OrderId,
+                    ConnectorPaymentId = resultData.Response.ConnectorPaymentId,
+                    AuthCode = resultData.Response.AuthCode,
+                    HostReference = resultData.Response.HostReference,
+                    Connector = connectorConfig.Connector?.Name,
+                    Amount = new Domain.ValueObjects.Money(transaction.Amount, transaction.Currency),
+                    Installment = transaction.InstallmentCount,
+                    Card = new ContractV1.CardResponseInfo
+                    {
+                        MaskedNumber = maskedPan,
+                        BinNumber = binNumber,
+                        LastFourDigits = last4,
+                        Type = "CREDIT", // TODO: Lookup from BIN table
+                        Association = cardBrand,
+                        Brand = cardBrand
+                    },
+                    Timestamp = DateTime.UtcNow
                 };
                 
                 if (!resultData.Response.IsSuccess)
@@ -265,7 +358,10 @@ public class PaymentService : IPaymentService
                     contractResponse.Error = new ContractV1.PaymentError
                     {
                         Code = resultData.Response.Error?.Code ?? "UNKNOWN",
-                        Message = resultData.Response.Error?.Message ?? "Unknown error"
+                        Message = resultData.Response.Error?.Message ?? "Unknown error",
+                        ErrorGroup = MapErrorCategory(resultData.Response.Error?.Code),
+                        ConnectorCode = resultData.Response.Error?.ConnectorCode,
+                        ConnectorMessage = resultData.Response.Error?.ConnectorMessage
                     };
                 }
                 
@@ -301,8 +397,8 @@ public class PaymentService : IPaymentService
         {
              response.Error = new ContractV1.PaymentError
              {
-                 Code = transaction.ErrorCode ?? "UNKNOWN",
-                 Message = transaction.ErrorMessage ?? "Failed"
+                 Code = transaction.Details?.ErrorCode ?? "UNKNOWN",
+                 Message = transaction.Details?.ErrorMessage ?? "Failed"
              };
         }
 
@@ -393,7 +489,13 @@ public class PaymentService : IPaymentService
             }
 
             // 9. Update Transaction with 3DS Session
-            transaction.InitThreeDS(threeDSessionId);
+            transaction.InitThreeDS();
+            
+            // Store 3DS session ID in TransactionDetails
+            var threeDsDetails = TransactionDetails.Create(transaction.Id);
+            threeDsDetails.InitThreeDS(threeDSessionId, Domain.Enums.SecureType.ThreeDSv2);
+            _dbContext.TransactionDetails.Add(threeDsDetails);
+            
             _transactionRepository.Update(transaction);
             await _dbContext.SaveChangesAsync(ct);
 
@@ -437,9 +539,10 @@ public class PaymentService : IPaymentService
             _logger.LogInformation("3DS Callback processing: SessionId={SessionId}, mdStatus={MdStatus}", 
                 sessionId, mdStatus);
 
-            // 1. Find Transaction by ThreeDSessionId
-            var transactions = await _transactionRepository.GetAllAsync(ct);
-            var transaction = transactions.FirstOrDefault(t => t.ThreeDSessionId == sessionId);
+            // 1. Find Transaction by ThreeDSessionId (now in Details)
+            var transaction = await _dbContext.Transactions
+                .Include(t => t.Details)
+                .FirstOrDefaultAsync(t => t.Details != null && t.Details.ThreeDSessionId == sessionId, ct);
 
             if (transaction == null)
             {
@@ -451,7 +554,7 @@ public class PaymentService : IPaymentService
             }
 
             // 2. Check session not expired (5 min TTL)
-            var expiryTime = transaction.ThreeDInitiatedAt?.AddMinutes(5);
+            var expiryTime = transaction.Details?.ThreeDInitiatedAt?.AddMinutes(5);
             if (expiryTime.HasValue && DateTime.UtcNow > expiryTime.Value)
             {
                 _logger.LogWarning("3DS Callback failed: Session expired. SessionId={SessionId}", sessionId);
@@ -470,7 +573,7 @@ public class PaymentService : IPaymentService
             }
 
             // 3. Check transaction not already processed (should be Processing with 3DS initiated)
-            if (transaction.Status != TransactionStatus.Processing || transaction.ThreeDSessionId == null)
+            if (transaction.Status != TransactionStatus.Processing || transaction.Details?.ThreeDSessionId == null)
             {
                 _logger.LogWarning("3DS Callback failed: Already processed. SessionId={SessionId}, Status={Status}", 
                     sessionId, transaction.Status);
@@ -508,8 +611,11 @@ public class PaymentService : IPaymentService
 
             var verificationResult = await connector.Verify3DSecureCallbackAsync(callbackData, ct);
 
-            // 5. Set 3DS data on transaction
-            transaction.SetThreeDSecureData(cavv, eci, xid, mdStatus);
+            // 5. Set 3DS data on transaction details
+            if (transaction.Details != null)
+            {
+                transaction.Details.SetThreeDSecureData(cavv, eci, xid, mdStatus);
+            }
 
             // 6. Update transaction status based on mdStatus
             bool isSuccessful = mdStatus == "1" && verificationResult.IsValid;
@@ -608,19 +714,19 @@ public class PaymentService : IPaymentService
             // 5. Build 3DS Complete Request
             var completeRequest = new DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest
             {
-                ThreeDSessionId = transaction.ThreeDSessionId ?? "",
+                ThreeDSessionId = transaction.Details?.ThreeDSessionId ?? "",
                 TransactionId = transaction.Id.ToString(),
                 CallbackParameters = new Dictionary<string, string>
                 {
-                    ["Cavv"] = transaction.Cavv ?? "",
-                    ["Eci"] = transaction.Eci ?? "",
-                    ["Xid"] = transaction.Xid ?? "",
-                    ["MdStatus"] = transaction.MdStatus ?? ""
+                    ["Cavv"] = transaction.Details?.Cavv ?? "",
+                    ["Eci"] = transaction.Details?.Eci ?? "",
+                    ["Xid"] = transaction.Details?.Xid ?? "",
+                    ["MdStatus"] = transaction.Details?.MdStatus ?? ""
                 }
             };
 
             var routerData = PaymentRouterData<DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest, DomainModel.PaymentResponse>.Create(
-                flowId: transaction.ThreeDSessionId ?? Guid.NewGuid().ToString(),
+                flowId: transaction.Details?.ThreeDSessionId ?? Guid.NewGuid().ToString(),
                 merchantId: transaction.MerchantId.ToString(),
                 config: connectorConfig,
                 request: completeRequest,
@@ -704,10 +810,10 @@ public class PaymentService : IPaymentService
                     ErrorCategories.NotFound);
             }
 
-            // 2. Domain Validation (will be done in MarkAsVoided)
+            // 2. Domain Validation (will be done in MarkAsCanceled)
             try
             {
-                transaction.MarkAsVoided(reason);
+                transaction.MarkAsCanceled(reason);
             }
             catch (InvalidOperationException ex)
             {
@@ -803,7 +909,7 @@ public class PaymentService : IPaymentService
             {
                 TransactionId = transaction.Id.ToString(),
                 Status = "VOIDED",
-                VoidedAt = transaction.VoidedAt,
+                VoidedAt = transaction.UpdatedAt,
                 Message = "Transaction voided successfully"
             });
         }
@@ -1191,4 +1297,35 @@ public class PaymentService : IPaymentService
                 ErrorCategories.SystemError);
         }
     }
+    
+    /// <summary>
+    /// Maps internal error codes to error groups for client-side handling.
+    /// </summary>
+    private static string? MapErrorCategory(string? errorCode)
+    {
+        if (string.IsNullOrEmpty(errorCode)) return null;
+        
+        return errorCode switch
+        {
+            // Card errors
+            "CARD_EXPIRED" or "INVALID_CARD" or "LOST_CARD" or "STOLEN_CARD" 
+                or "INSUFFICIENT_FUNDS" or "PAYMENT_DECLINED" => "CARD_ERROR",
+            
+            // Validation errors
+            "INVALID_REQUEST" or "VALIDATION_ERROR" or "INVALID_AMOUNT" 
+                or "INVALID_CURRENCY" => "VALIDATION_ERROR",
+            
+            // Fraud errors
+            "FRAUD_DETECTED" or "HIGH_RISK" or "BLOCKED_CARD" => "FRAUD_ERROR",
+            
+            // Connector/Bank errors
+            "CONNECTOR_ERROR" or "BANK_ERROR" or "TIMEOUT" => "CONNECTOR_ERROR",
+            
+            // System errors
+            "SYSTEM_ERROR" or "CONFIGURATION_ERROR" => "SYSTEM_ERROR",
+            
+            _ => "UNKNOWN"
+        };
+    }
 }
+

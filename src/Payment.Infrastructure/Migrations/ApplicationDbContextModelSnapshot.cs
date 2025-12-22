@@ -97,6 +97,78 @@ namespace Payment.Infrastructure.Migrations
                     b.ToTable("addresses", (string)null);
                 });
 
+            modelBuilder.Entity("Payment.Domain.Entities.ApiLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("direction");
+
+                    b.Property<short?>("HttpStatusCode")
+                        .HasColumnType("smallint")
+                        .HasColumnName("http_status_code");
+
+                    b.Property<int?>("LatencyMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("latency_ms");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("ProviderCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider_code");
+
+                    b.Property<string>("RequestBody")
+                        .HasColumnType("text")
+                        .HasColumnName("request_body");
+
+                    b.Property<string>("ResponseBody")
+                        .HasColumnType("text")
+                        .HasColumnName("response_body");
+
+                    b.Property<Guid?>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_api_logs");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_api_logs_transaction_id");
+
+                    b.ToTable("api_logs", (string)null);
+                });
+
             modelBuilder.Entity("Payment.Domain.Entities.Bank", b =>
                 {
                     b.Property<int>("BankId")
@@ -275,10 +347,25 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("email");
 
+                    b.Property<string>("ExternalBuyerId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_buyer_id");
+
+                    b.Property<string>("IdentityNumber")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("identity_number");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(20)
@@ -288,6 +375,11 @@ namespace Payment.Infrastructure.Migrations
                     b.Property<Guid?>("ShippingAddressId")
                         .HasColumnType("uuid")
                         .HasColumnName("shipping_address_id");
+
+                    b.Property<string>("Surname")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("surname");
 
                     b.Property<Guid?>("TransactionId")
                         .HasColumnType("uuid")
@@ -305,6 +397,12 @@ namespace Payment.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .HasDatabaseName("ix_buyers_email");
+
+                    b.HasIndex("ExternalBuyerId")
+                        .HasDatabaseName("ix_buyers_external_buyer_id");
+
+                    b.HasIndex("IdentityNumber")
+                        .HasDatabaseName("ix_buyers_identity_number");
 
                     b.HasIndex("ShippingAddressId")
                         .HasDatabaseName("ix_buyers_shipping_address_id");
@@ -1397,10 +1495,6 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("cardholder_currency");
 
-                    b.Property<string>("Cavv")
-                        .HasColumnType("text")
-                        .HasColumnName("cavv");
-
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
@@ -1449,19 +1543,9 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
-                    b.Property<string>("Eci")
-                        .HasColumnType("text")
-                        .HasColumnName("eci");
-
-                    b.Property<string>("ErrorCode")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("error_code");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("error_message");
+                    b.Property<Guid?>("DetailsTransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("details_transaction_id");
 
                     b.Property<string>("ExternalId")
                         .HasMaxLength(100)
@@ -1488,10 +1572,6 @@ namespace Payment.Infrastructure.Migrations
                         .HasMaxLength(19)
                         .HasColumnType("character varying(19)")
                         .HasColumnName("masked_card_number");
-
-                    b.Property<string>("MdStatus")
-                        .HasColumnType("text")
-                        .HasColumnName("md_status");
 
                     b.Property<Guid>("MerchantId")
                         .HasColumnType("uuid")
@@ -1525,18 +1605,6 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("status");
 
-                    b.Property<DateTime?>("ThreeDCompletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("three_d_completed_at");
-
-                    b.Property<DateTime?>("ThreeDInitiatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("three_d_initiated_at");
-
-                    b.Property<string>("ThreeDSessionId")
-                        .HasColumnType("text")
-                        .HasColumnName("three_d_session_id");
-
                     b.Property<decimal>("TotalCapturedAmount")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(19, 4)
@@ -1559,18 +1627,6 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
-                    b.Property<string>("VoidReason")
-                        .HasColumnType("text")
-                        .HasColumnName("void_reason");
-
-                    b.Property<DateTime?>("VoidedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("voided_at");
-
-                    b.Property<string>("Xid")
-                        .HasColumnType("text")
-                        .HasColumnName("xid");
-
                     b.HasKey("Id")
                         .HasName("pk_transactions");
 
@@ -1583,6 +1639,9 @@ namespace Payment.Infrastructure.Migrations
                     b.HasIndex("DccAccepted")
                         .HasDatabaseName("idx_transactions_dcc_accepted")
                         .HasFilter("dcc_accepted = true");
+
+                    b.HasIndex("DetailsTransactionId")
+                        .HasDatabaseName("ix_transactions_details_transaction_id");
 
                     b.HasIndex("ExternalId")
                         .HasDatabaseName("ix_transactions_external_id");
@@ -1656,10 +1715,6 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("host_reference");
 
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)")
@@ -1701,10 +1756,6 @@ namespace Payment.Infrastructure.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("three_ds_server_trans_id");
 
-                    b.Property<Guid>("TransactionId1")
-                        .HasColumnType("uuid")
-                        .HasColumnName("transaction_id1");
-
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1716,9 +1767,6 @@ namespace Payment.Infrastructure.Migrations
 
                     b.HasKey("TransactionId")
                         .HasName("pk_transaction_details");
-
-                    b.HasIndex("TransactionId1")
-                        .HasDatabaseName("ix_transaction_details_transaction_id1");
 
                     b.ToTable("transaction_details", (string)null);
                 });
@@ -1878,6 +1926,17 @@ namespace Payment.Infrastructure.Migrations
                         .HasConstraintName("fk_addresses_cities_city_code1");
 
                     b.Navigation("City");
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.ApiLog", b =>
+                {
+                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_api_logs_transactions_transaction_id");
+
+                    b.Navigation("Transaction");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.BasketItem", b =>
@@ -2194,6 +2253,11 @@ namespace Payment.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_transactions_connector_configurations_connector_config_id");
 
+                    b.HasOne("Payment.Domain.Entities.TransactionDetails", "Details")
+                        .WithMany()
+                        .HasForeignKey("DetailsTransactionId")
+                        .HasConstraintName("fk_transactions_transaction_details_details_transaction_id");
+
                     b.HasOne("Payment.Domain.Entities.Merchant", "Merchant")
                         .WithMany()
                         .HasForeignKey("MerchantId")
@@ -2203,24 +2267,19 @@ namespace Payment.Infrastructure.Migrations
 
                     b.Navigation("ConnectorConfig");
 
+                    b.Navigation("Details");
+
                     b.Navigation("Merchant");
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.TransactionDetails", b =>
                 {
-                    b.HasOne("Payment.Domain.Entities.Transaction", null)
-                        .WithOne("Details")
+                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
+                        .WithOne()
                         .HasForeignKey("Payment.Domain.Entities.TransactionDetails", "TransactionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_transaction_details_transactions_transaction_id");
-
-                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
-                        .WithMany()
-                        .HasForeignKey("TransactionId1")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_transaction_details_transactions_transaction_id1");
 
                     b.Navigation("Transaction");
                 });
@@ -2252,8 +2311,6 @@ namespace Payment.Infrastructure.Migrations
                     b.Navigation("Buyer");
 
                     b.Navigation("Captures");
-
-                    b.Navigation("Details");
 
                     b.Navigation("Refunds");
                 });

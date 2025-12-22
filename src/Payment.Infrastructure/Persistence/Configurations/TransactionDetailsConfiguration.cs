@@ -58,5 +58,15 @@ public class TransactionDetailsConfiguration : IEntityTypeConfiguration<Transact
         
         builder.Property(d => d.ProviderRawResponse)
             .HasColumnType("jsonb");
+        
+        // 1:1 relationship with Transaction
+        // TransactionId is both PK and FK
+        builder.HasOne(d => d.Transaction)
+            .WithOne()
+            .HasForeignKey<TransactionDetails>(d => d.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        
+        // Ignore BaseEntity.Id since TransactionId is the PK
+        builder.Ignore(d => d.Id);
     }
 }

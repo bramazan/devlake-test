@@ -66,6 +66,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<PaymentLink> PaymentLinks => Set<PaymentLink>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<TransactionDetails> TransactionDetails => Set<TransactionDetails>();
+    public DbSet<ApiLog> ApiLogs => Set<ApiLog>();
 
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

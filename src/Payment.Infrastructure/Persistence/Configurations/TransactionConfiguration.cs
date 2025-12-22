@@ -20,8 +20,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.Currency).HasMaxLength(3).IsRequired();
         builder.Property(t => t.TotalRefundedAmount).HasPrecision(19, 4).HasDefaultValue(0);
         builder.Property(t => t.TotalCapturedAmount).HasPrecision(19, 4).HasDefaultValue(0);
-        builder.Property(t => t.ErrorCode).HasMaxLength(50);
-        builder.Property(t => t.ErrorMessage).HasMaxLength(500);
+        // ErrorCode and ErrorMessage are now in TransactionDetails entity
         builder.Property(t => t.LedgerTransactionId).HasMaxLength(64);
         builder.Property(t => t.MaskedCardNumber).HasMaxLength(19);
         builder.Property(t => t.CardBrand).HasMaxLength(20);

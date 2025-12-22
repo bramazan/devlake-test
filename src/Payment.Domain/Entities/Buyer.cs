@@ -17,6 +17,14 @@ public class Buyer : BaseEntity
     public Guid? ShippingAddressId { get; private set; }
     public Address? ShippingAddress { get; private set; }
     
+    // Merchant's customer reference
+    public string? ExternalBuyerId { get; private set; }
+    
+    // Personal info (for fraud detection)
+    public string? Name { get; private set; }
+    public string? Surname { get; private set; }
+    public string? IdentityNumber { get; private set; }  // TC Kimlik
+    
     // Contact info
     public string? Email { get; private set; }
     public string? Phone { get; private set; }
@@ -30,12 +38,20 @@ public class Buyer : BaseEntity
         string? email = null,
         string? phone = null,
         string? ipAddress = null,
-        Guid? transactionId = null)
+        Guid? transactionId = null,
+        string? externalBuyerId = null,
+        string? name = null,
+        string? surname = null,
+        string? identityNumber = null)
     {
         Email = email;
         Phone = phone;
         IpAddress = ipAddress;
         TransactionId = transactionId;
+        ExternalBuyerId = externalBuyerId;
+        Name = name;
+        Surname = surname;
+        IdentityNumber = identityNumber;
     }
     
     public void SetTransaction(Guid transactionId)
@@ -66,4 +82,13 @@ public class Buyer : BaseEntity
         Phone = phone;
         UpdatedAt = DateTime.UtcNow;
     }
+    
+    public void UpdatePersonalInfo(string? name, string? surname, string? identityNumber)
+    {
+        Name = name;
+        Surname = surname;
+        IdentityNumber = identityNumber;
+        UpdatedAt = DateTime.UtcNow;
+    }
 }
+

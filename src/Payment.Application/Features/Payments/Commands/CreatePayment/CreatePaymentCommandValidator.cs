@@ -6,7 +6,6 @@ public class CreatePaymentCommandValidator : AbstractValidator<CreatePaymentComm
 {
     public CreatePaymentCommandValidator()
     {
-        RuleFor(x => x.PaymentRequest.TransactionId).NotEmpty();
         RuleFor(x => x.PaymentRequest.MerchantId).NotEmpty();
         RuleFor(x => x.PaymentRequest.Amount).NotNull();
         RuleFor(x => x.PaymentRequest.Amount.Amount).GreaterThan(0);
