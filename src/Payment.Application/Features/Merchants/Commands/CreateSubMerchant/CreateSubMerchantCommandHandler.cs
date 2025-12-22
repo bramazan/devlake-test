@@ -4,7 +4,6 @@ using Payment.Application.Interfaces;
 using Payment.Contract.Common;
 using Payment.Contract.V1.Merchants;
 using Payment.Domain.Entities;
-using Payment.Domain.ValueObjects;
 using Payment.Domain.Enums;
 
 namespace Payment.Application.Features.Merchants.Commands.CreateSubMerchant;
@@ -24,7 +23,7 @@ public class CreateSubMerchantCommandHandler : IRequestHandler<CreateSubMerchant
         
         var parent = await _dbContext.Merchants
             .Include(m => m.Parent)
-            .ThenInclude(p => p.Parent) // Load up to 2 levels up to check depth
+            .ThenInclude(p => p!.Parent)
             .FirstOrDefaultAsync(m => m.Id == command.ParentId, cancellationToken);
 
         if (parent == null)
@@ -33,19 +32,13 @@ public class CreateSubMerchantCommandHandler : IRequestHandler<CreateSubMerchant
         }
 
         // Depth Validation
-        // Limit: 3 levels (Root -> Sub -> SubSub)
-        // Depth 0: Root
-        // Depth 1: Sub
-        // Depth 2: SubSub
-        // We cannot add child to Depth 2.
-        
         int depth = 0;
         var current = parent;
         while (current.Parent != null)
         {
             depth++;
             current = current.Parent;
-            if (depth >= 2) break; // Optimization
+            if (depth >= 2) break;
         }
 
         if (depth >= 2)
@@ -53,28 +46,23 @@ public class CreateSubMerchantCommandHandler : IRequestHandler<CreateSubMerchant
             return Result<MerchantResponse>.Failure("Maximum hierarchy depth of 3 exceeded", "Merchants.MaxDepthExceeded", ErrorCategories.Validation);
         }
 
-        // Circular Dependency Prevention (Implicit by only adding new nodes, but if we allowed linking existing nodes we would need checks)
-        // Since we create a NEW merchant, it cannot be an ancestor of Parent.
-
-        var address = new AddressInfo(
+        // Create Address entity
+        var address = new Address(
+            AddressType.Merchant,
             request.City,
-            request.District,
-            "TUR",
-            null,
-            request.Address
+            request.Address,
+            request.Name
         );
+        
+        _dbContext.Addresses.Add(address);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
         var merchant = new Merchant(
             request.Name,
             request.TaxId,
-            request.Mcc,
-            request.Email,
-            request.ContactPhone,
-            address,
-            false, // Sub-merchants are not marketplaces by default
-            request.Url,
-            null,
-            command.ParentId
+            false, // Sub-merchants are not marketplaces
+            addressId: address.Id,
+            parentId: command.ParentId
         );
 
         _dbContext.Merchants.Add(merchant);
@@ -84,16 +72,16 @@ public class CreateSubMerchantCommandHandler : IRequestHandler<CreateSubMerchant
             merchant.Id,
             merchant.Name,
             merchant.TaxId,
-            merchant.Mcc,
-            merchant.Email,
-            merchant.ContactPhone,
-            merchant.Address.City,
-            merchant.Address.District,
-            merchant.Address.AddressLine,
+            null, // Mcc removed
+            null, // Email removed
+            null, // ContactPhone removed
+            address.CityCode,
+            null, // District removed
+            address.AddressLine,
             merchant.IsMarketplace,
-            merchant.Url,
-            merchant.Settings,
-            (int)merchant.Status,
+            null, // Url removed
+            null, // Settings removed
+            merchant.IsActive ? 1 : 0,
             merchant.IsActive,
             merchant.CreatedAt,
             merchant.UpdatedAt,

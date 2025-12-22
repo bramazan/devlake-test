@@ -56,7 +56,6 @@ public class SettlementService : ISettlementService
                 .AsNoTracking()
                 .Where(t => t.CreatedAt >= startDateTime && t.CreatedAt <= endDateTime)
                 .Where(t => t.Status == TransactionStatus.Completed || 
-                           t.Status == TransactionStatus.PartiallyRefunded ||
                            t.Status == TransactionStatus.Refunded);
 
             if (merchantId.HasValue)
@@ -65,7 +64,7 @@ public class SettlementService : ISettlementService
             }
 
             var transactions = await transactionsQuery
-                .Include(t => t.Refunds.Where(r => r.Status == RefundStatus.Completed))
+                .Include(t => t.Refunds.Where(r => r.Status == SubOperationStatus.Success))
                 .ToListAsync(cancellationToken);
 
             _logger.LogInformation("Found {Count} transactions for settlement", transactions.Count);
@@ -214,14 +213,14 @@ public class SettlementService : ISettlementService
                 settlement.Id,
                 tx.Id,
                 transactionDate,
-                tx.PaidAmount,
+                tx.Amount, // PaidAmount removed, using Amount
                 commissionRate,
                 fixedFee);
 
             settlement.AddItem(saleItem);
 
             // Add refunds as separate items
-            foreach (var refund in tx.Refunds.Where(r => r.Status == RefundStatus.Completed))
+            foreach (var refund in tx.Refunds.Where(r => r.Status == SubOperationStatus.Success))
             {
                 var refundDate = DateOnly.FromDateTime(refund.CreatedAt);
                 var refundItem = SettlementItem.CreateRefund(

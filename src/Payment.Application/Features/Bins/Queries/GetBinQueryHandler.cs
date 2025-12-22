@@ -36,7 +36,7 @@ public class GetBinQueryHandler : IRequestHandler<GetBinQuery, Result<BinRespons
         if (!Enum.TryParse<CardAssociation>(brandStr, true, out var cardAssociation)) 
             cardAssociation = CardAssociation.Visa; 
 
-        var cardBrand = CardBrand.None; 
+        var cardBrand = CardBrand.Other; 
 
         var response = new BinResponse(
             binDto.BinCode,

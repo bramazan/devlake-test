@@ -12,30 +12,39 @@ public class AddressConfiguration : IEntityTypeConfiguration<Address>
     {
         builder.HasKey(a => a.Id);
         
-        // Address type enum
         builder.Property(a => a.AddressType)
             .HasConversion(new EnumToScreamingSnakeCaseConverter<AddressType>())
             .HasMaxLength(20)
             .IsRequired();
         
-        builder.Property(a => a.ContactName).HasMaxLength(200).IsRequired();
-        builder.OwnsOne(a => a.Info, info =>
-        {
-            info.Property(p => p.City).HasMaxLength(100).IsRequired();
-            info.Property(p => p.District).HasMaxLength(100);
-            info.Property(p => p.Country).HasMaxLength(3).HasDefaultValue("TUR").IsRequired();
-            info.Property(p => p.PostalCode).HasMaxLength(20);
-            info.Property(p => p.AddressLine).IsRequired();
-        });
+        builder.Property(a => a.ContactName)
+            .HasMaxLength(100);
         
-        // Audit fields
-        builder.Property(a => a.CreatedBy);
-        builder.Property(a => a.UpdatedBy);
+        builder.Property(a => a.CityCode)
+            .HasMaxLength(10)
+            .IsRequired();
         
-        // Soft delete
-        builder.Property(a => a.IsActive).HasDefaultValue(true);
+        builder.Property(a => a.Country)
+            .HasMaxLength(3)
+            .HasDefaultValue("TUR");
         
-        // Query filter for soft delete
-        builder.HasQueryFilter(a => a.IsActive);
+        builder.Property(a => a.AddressLine)
+            .IsRequired();
+        
+        builder.Property(a => a.PostalCode)
+            .HasMaxLength(10);
+        
+        builder.Property(a => a.IsActive)
+            .HasDefaultValue(true);
+        
+        // City FK
+        builder.HasOne(a => a.City)
+            .WithMany()
+            .HasForeignKey(a => a.CityCode)
+            .OnDelete(DeleteBehavior.Restrict);
+        
+        // Indexes
+        builder.HasIndex(a => a.CityCode);
+        builder.HasIndex(a => a.AddressType);
     }
 }

@@ -18,7 +18,7 @@ public class RefundConfiguration : IEntityTypeConfiguration<Refund>
         
         // Status enum -> SCREAMING_SNAKE_CASE
         builder.Property(r => r.Status)
-            .HasConversion(new EnumToScreamingSnakeCaseConverter<RefundStatus>())
+            .HasConversion(new EnumToScreamingSnakeCaseConverter<SubOperationStatus>())
             .HasMaxLength(20)
             .IsRequired();
         

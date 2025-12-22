@@ -17,22 +17,24 @@ public class GetMerchantsQueryHandler : IRequestHandler<GetMerchantsQuery, Resul
 
     public async Task<Result<List<MerchantResponse>>> Handle(GetMerchantsQuery request, CancellationToken cancellationToken)
     {
-        var merchants = await _dbContext.Merchants.ToListAsync(cancellationToken);
+        var merchants = await _dbContext.Merchants
+            .Include(m => m.Address)
+            .ToListAsync(cancellationToken);
 
         var response = merchants.Select(merchant => new MerchantResponse(
             merchant.Id,
             merchant.Name,
             merchant.TaxId,
-            merchant.Mcc,
-            merchant.Email,
-            merchant.ContactPhone,
-            merchant.Address.City,
-            merchant.Address.District,
-            merchant.Address.AddressLine,
+            null, // Mcc removed
+            null, // Email removed  
+            null, // ContactPhone removed
+            merchant.Address?.CityCode,
+            null, // District removed
+            merchant.Address?.AddressLine,
             merchant.IsMarketplace,
-            merchant.Url,
-            merchant.Settings,
-            (int)merchant.Status,
+            null, // Url removed
+            null, // Settings removed
+            merchant.IsActive ? 1 : 0,
             merchant.IsActive,
             merchant.CreatedAt,
             merchant.UpdatedAt

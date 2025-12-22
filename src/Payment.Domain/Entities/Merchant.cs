@@ -1,80 +1,109 @@
 using Payment.Domain.Common;
-using Payment.Domain.Enums;
 using Payment.Domain.ValueObjects;
 
 namespace Payment.Domain.Entities;
 
+/// <summary>
+/// Main merchant entity. Supports marketplace hierarchy via ParentId.
+/// Includes Turkey-specific fields (BKM, IBAN).
+/// </summary>
 public class Merchant : BaseEntity, IAggregateRoot
 {
+    // Basic Info
     public string Name { get; internal set; } = string.Empty;
+    public string? LegalName { get; internal set; }  // Official name from tax certificate
     public string TaxId { get; internal set; } = string.Empty;
-    public string Mcc { get; internal set; } = string.Empty;
-    public string Email { get; internal set; } = string.Empty;
-    public string ContactPhone { get; internal set; } = string.Empty;
-    public MerchantStatus Status { get; internal set; }
-    public bool IsMarketplace { get; internal set; }
-    public AddressInfo Address { get; internal set; } = new AddressInfo("", null, "TUR", null, "");
-    public string? Url { get; internal set; }
-    public string? PreferredBankCode { get; internal set; }
-    public string? Settings { get; internal set; }
-    public bool IsActive { get; internal set; }
+    public string? TaxOffice { get; internal set; }  // Vergi dairesi
     
-    // DCC (Dynamic Currency Conversion) Configuration
-    public bool DccEnabled { get; internal set; } = false;
-    public decimal DccMarkupRate { get; internal set; } = 0.035m; // 3.5% default
+    // Turkey-specific identifiers
+    public string? BkmMemberId { get; internal set; }  // BKM üye numarası
+    public string? Iban { get; internal set; }  // For settlement payments (max 34 chars)
+    
+    // Address FK (replaces embedded AddressInfo)
+    public Guid? AddressId { get; internal set; }
+    public Address? Address { get; internal set; }
+    
+    // Flags
+    public bool IsMarketplace { get; internal set; }
+    public bool IsActive { get; internal set; }
     
     // Recursive Hierarchy
     public Guid? ParentId { get; private set; }
     public virtual Merchant? Parent { get; private set; }
     public virtual ICollection<Merchant> SubMerchants { get; private set; } = new List<Merchant>();
+    
+    // Navigation (kept for business logic but will be removed in future phases)
     public virtual ICollection<SplitRule> SplitRules { get; private set; } = new List<SplitRule>();
 
 #pragma warning disable CS8618
-    internal Merchant() 
-    {
-        Address = new AddressInfo("", null, "TUR", null, "");
-    } // For EF Core and Testing
+    internal Merchant() { } // For EF Core and Testing
 #pragma warning restore CS8618
 
-    public Merchant(string name, string taxId, string mcc, string email, string contactPhone, AddressInfo address, bool isMarketplace, string? url = null, string? settings = null, Guid? parentId = null)
+    public Merchant(
+        string name, 
+        string taxId, 
+        bool isMarketplace, 
+        string? legalName = null,
+        string? taxOffice = null,
+        string? bkmMemberId = null,
+        string? iban = null,
+        Guid? addressId = null,
+        Guid? parentId = null)
     {
         Name = name;
         TaxId = taxId;
-        Mcc = mcc;
-        Email = email;
-        ContactPhone = contactPhone;
-        Address = address;
         IsMarketplace = isMarketplace;
-        Url = url;
-        Settings = settings;
+        LegalName = legalName;
+        TaxOffice = taxOffice;
+        BkmMemberId = bkmMemberId;
+        Iban = iban;
+        AddressId = addressId;
         ParentId = parentId;
-        Status = MerchantStatus.Active;
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
     }
 
-    public void Update(string name, string email, string contactPhone, AddressInfo address, string? url, string? settings, bool isActive, MerchantStatus status)
+    public void Update(
+        string name, 
+        string? legalName,
+        string? taxOffice,
+        string? bkmMemberId,
+        string? iban,
+        Guid? addressId,
+        bool isActive)
     {
         Name = name;
-        Email = email;
-        ContactPhone = contactPhone;
-        Address = address;
-        Url = url;
-        Settings = settings;
+        LegalName = legalName;
+        TaxOffice = taxOffice;
+        BkmMemberId = bkmMemberId;
+        Iban = iban;
+        AddressId = addressId;
         IsActive = isActive;
-        Status = status;
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void ChangeStatus(MerchantStatus status)
+    public void SetAddress(Address address)
     {
-        Status = status;
+        Address = address;
+        AddressId = address.Id;
         UpdatedAt = DateTime.UtcNow;
     }
 
     public void SetParent(Guid? parentId)
     {
         ParentId = parentId;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public void Deactivate()
+    {
+        IsActive = false;
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -94,14 +123,13 @@ public class Merchant : BaseEntity, IAggregateRoot
     {
         var suffix = Guid.NewGuid().ToString()[..8];
         Name = "Deleted Merchant";
+        LegalName = null;
         TaxId = "0000000000";
-        Email = $"deleted_{suffix}@privacy.com";
-        ContactPhone = "0000000000";
-        Address = new AddressInfo("Deleted", "Deleted", "Deleted", "Deleted", "Deleted");
-        Url = null;
-        Settings = null;
+        TaxOffice = null;
+        BkmMemberId = null;
+        Iban = null;
+        AddressId = null;
         IsActive = false;
-        Status = MerchantStatus.Passive; // Assuming Passive or Terminated
         UpdatedAt = DateTime.UtcNow;
     }
 }

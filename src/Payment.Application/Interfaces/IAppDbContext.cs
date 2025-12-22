@@ -21,6 +21,10 @@ public interface IAppDbContext
     DbSet<DeadLetterMessage> DeadLetterMessages { get; }
     DbSet<PaymentLink> PaymentLinks { get; }
     DbSet<Connector> Connectors { get; }
+    DbSet<Address> Addresses { get; }
+    DbSet<Buyer> Buyers { get; }
+    DbSet<City> Cities { get; }
+    DbSet<TransactionDetails> TransactionDetails { get; }
     
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

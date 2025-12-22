@@ -7,32 +7,31 @@ public class Transaction : BaseEntity, IAggregateRoot
 {
     // Foreign Keys
     public Guid MerchantId { get; internal set; }
-    public Guid? SubMerchantId { get; internal set; }
     public Guid ConnectorConfigId { get; internal set; }
-    public Guid? CardId { get; internal set; }
     public Guid? BuyerId { get; internal set; }
-    public Guid? BillingAddressId { get; internal set; }  // FK → addresses table
-    public Guid? ShippingAddressId { get; internal set; } // FK → addresses table
+    public Guid? CardId { get; internal set; }
     
     // Business Fields
     public string OrderId { get; private set; } = string.Empty;
-    public string? ProviderTransactionId { get; internal set; }
     public string? ExternalId { get; internal set; }
+    public string? Description { get; internal set; }  // Transaction description (shown on bank statement)
     public decimal Amount { get; internal set; }          // DECIMAL(19,4)
-    public decimal PaidAmount { get; internal set; }      // DECIMAL(19,4)
-    public PaymentMethod PaymentMethod { get; internal set; }
     public string Currency { get; internal set; } = "TRY";
-    public int InstallmentCount { get; internal set; } = 1;
-    public decimal CommissionRate { get; internal set; }  // DECIMAL(8,4)
-    public decimal CommissionAmount { get; internal set; } // DECIMAL(19,4)
+    
+    // Payment classification
+    public PaymentType PaymentType { get; internal set; }
+    public int InstallmentCount { get; internal set; } = 1;  // 1 = single payment (peşin)
+    public bool Is3DSecure { get; internal set; } = false;
+    
+    // Transaction state
+    public TransactionStatus Status { get; internal set; }
+    public OperationType OperationType { get; internal set; }
+    
+    // Denormalized for reporting (populated on insert, avoids JOINs)
+    public string? BankCode { get; internal set; }  // HALKBANK, GARANTI, AKBANK, etc.
     public string MaskedCardNumber { get; internal set; } = string.Empty;
     public string CardBrand { get; internal set; } = string.Empty;
     public string CardHolderName { get; internal set; } = string.Empty;
-    
-    // Status & Type
-    public TransactionStatus Status { get; internal set; }
-    public OperationType OperationType { get; internal set; }
-    public PaymentType PaymentType { get; internal set; }
     
     // Error Info
     public string? ErrorCode { get; private set; }
@@ -53,13 +52,16 @@ public class Transaction : BaseEntity, IAggregateRoot
     public DateTime? VoidedAt { get; private set; }
     public string? VoidReason { get; private set; }
     
-    // Refund Fields
+    // Refund Fields (calculated at runtime: IsPartiallyRefunded = TotalRefundedAmount > 0 && TotalRefundedAmount < Amount)
     public decimal TotalRefundedAmount { get; private set; } = 0;  // DECIMAL(19,4)
     
     // Capture Fields (Pre-Auth)
     public decimal TotalCapturedAmount { get; private set; } = 0;  // DECIMAL(19,4)
     public DateTime? AuthorizedAt { get; private set; }
     public DateTime? PreAuthExpiresAt { get; private set; }
+    
+    // Completion timestamp
+    public DateTime? CompletedAt { get; private set; }
     
     // DCC (Dynamic Currency Conversion) Fields
     public bool DccAccepted { get; private set; } = false;
@@ -78,17 +80,12 @@ public class Transaction : BaseEntity, IAggregateRoot
     
     // Navigation Properties
     public Merchant Merchant { get; internal set; } = null!;
-    // public SubMerchant? SubMerchant { get; private set; }
     public ConnectorConfiguration ConnectorConfig { get; internal set; } = null!;
-    // public Card? Card { get; private set; }
     public Buyer? Buyer { get; internal set; }
-    public Address? BillingAddress { get; internal set; }  // Changed from BillingAddress type
-    public Address? ShippingAddress { get; internal set; } // Changed from ShippingAddress type
+    public TransactionDetails? Details { get; internal set; }  // 1:1 for extended data
     public ICollection<BasketItem> BasketItems { get; internal set; } = new List<BasketItem>();
     public ICollection<Refund> Refunds { get; internal set; } = new List<Refund>();
     public ICollection<Capture> Captures { get; internal set; } = new List<Capture>();
-    // public ICollection<TransactionProviderResponse> ProviderResponses { get; private set; } = new List<TransactionProviderResponse>();
-    // public TransactionMetadata? Metadata { get; private set; }
     
     internal Transaction() { } // For EF Core and Testing
     
@@ -100,10 +97,11 @@ public class Transaction : BaseEntity, IAggregateRoot
         string currency,
         OperationType operationType,
         PaymentType paymentType,
-        PaymentMethod paymentMethod,
         int installmentCount = 1,
+        bool is3DSecure = false,
         string? externalId = null,
-        Guid? subMerchantId = null,
+        string? description = null,
+        string? bankCode = null,
         Guid? cardId = null,
         string maskedCardNumber = "",
         string cardBrand = "",
@@ -117,16 +115,16 @@ public class Transaction : BaseEntity, IAggregateRoot
         Currency = currency;
         OperationType = operationType;
         PaymentType = paymentType;
-        PaymentMethod = paymentMethod;
         InstallmentCount = installmentCount;
+        Is3DSecure = is3DSecure;
         ExternalId = externalId;
-        SubMerchantId = subMerchantId;
+        Description = description;
+        BankCode = bankCode;
         CardId = cardId;
         MaskedCardNumber = maskedCardNumber;
         CardBrand = cardBrand;
         CardHolderName = cardHolderName;
         Status = TransactionStatus.Created;
-        PaidAmount = 0;
         CreatedBy = createdBy;
     }
     
@@ -137,39 +135,9 @@ public class Transaction : BaseEntity, IAggregateRoot
         BuyerId = buyer.Id;
     }
     
-    /// <summary>
-    /// Sets the billing address. Address must have AddressType.Billing.
-    /// </summary>
-    public void SetBillingAddress(Address address)
-    {
-        if (address.AddressType != AddressType.Billing)
-            throw new InvalidOperationException("Address must be of type Billing");
-        
-        BillingAddress = address;
-        BillingAddressId = address.Id;
-    }
-    
-    /// <summary>
-    /// Sets the shipping address. Address must have AddressType.Shipping.
-    /// </summary>
-    public void SetShippingAddress(Address address)
-    {
-        if (address.AddressType != AddressType.Shipping)
-            throw new InvalidOperationException("Address must be of type Shipping");
-        
-        ShippingAddress = address;
-        ShippingAddressId = address.Id;
-    }
-    
     public void AddBasketItem(BasketItem item)
     {
         BasketItems.Add(item);
-    }
-    
-    public void SetCommission(decimal rate, decimal amount)
-    {
-        CommissionRate = rate;
-        CommissionAmount = amount;
     }
     
     public void MarkAsProcessing(Guid? updatedBy = null)
@@ -184,13 +152,13 @@ public class Transaction : BaseEntity, IAggregateRoot
         UpdatedBy = updatedBy;
     }
     
-    public void MarkAsCompleted(decimal paidAmount, Guid? updatedBy = null)
+    public void MarkAsCompleted(Guid? updatedBy = null)
     {
         Status = TransactionStatus.Completed;
-        PaidAmount = paidAmount;
+        CompletedAt = DateTime.UtcNow;
         UpdatedBy = updatedBy;
 
-        AddDomainEvent(new Events.PaymentCompletedEvent(Id, MerchantId, PaidAmount, Currency));
+        AddDomainEvent(new Events.PaymentCompletedEvent(Id, MerchantId, Amount, Currency));
     }
     
     public void MarkAsFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
@@ -209,10 +177,11 @@ public class Transaction : BaseEntity, IAggregateRoot
         UpdatedBy = updatedBy;
     }
     
-    // 3D Secure Domain Methods
+    // 3D Secure Domain Methods (NOTE: 3D Secure state is now tracked via is_3d_secure and TransactionDetails)
     
     /// <summary>
-    /// Initiates 3D Secure flow with the given session ID
+    /// Initiates 3D Secure flow. Status remains Processing.
+    /// 3D Secure state is tracked in TransactionDetails entity.
     /// </summary>
     public void InitThreeDS(string sessionId, Guid? updatedBy = null)
     {
@@ -221,40 +190,8 @@ public class Transaction : BaseEntity, IAggregateRoot
         
         ThreeDSessionId = sessionId;
         ThreeDInitiatedAt = DateTime.UtcNow;
-        Status = TransactionStatus.ThreeDInitiated;
+        Status = TransactionStatus.Processing;
         UpdatedBy = updatedBy;
-    }
-    
-    /// <summary>
-    /// Marks transaction as pending 3DS callback
-    /// </summary>
-    public void MarkAsThreeDPending(Guid? updatedBy = null)
-    {
-        Status = TransactionStatus.ThreeDPending;
-        UpdatedBy = updatedBy;
-    }
-    
-    /// <summary>
-    /// Marks 3D Secure verification as completed successfully
-    /// </summary>
-    public void MarkAsThreeDCompleted(Guid? updatedBy = null)
-    {
-        ThreeDCompletedAt = DateTime.UtcNow;
-        Status = TransactionStatus.ThreeDCompleted;
-        UpdatedBy = updatedBy;
-    }
-    
-    /// <summary>
-    /// Marks 3D Secure verification as failed
-    /// </summary>
-    public void MarkAsThreeDFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
-    {
-        Status = TransactionStatus.ThreeDFailed;
-        ErrorCode = errorCode;
-        ErrorMessage = errorMessage;
-        UpdatedBy = updatedBy;
-        
-        AddDomainEvent(new Events.PaymentFailedEvent(Id, MerchantId, errorCode, errorMessage));
     }
     
     /// <summary>
@@ -266,25 +203,27 @@ public class Transaction : BaseEntity, IAggregateRoot
         Eci = eci;
         Xid = xid;
         MdStatus = mdStatus;
+        ThreeDCompletedAt = DateTime.UtcNow;
     }
     
     // Void/Cancel Domain Methods
     
     /// <summary>
-    /// Marks transaction as voided/cancelled. Can only void Authorized or Completed transactions within 24 hours of creation.
+    /// Marks transaction as canceled/voided. Can only cancel Authorized or Completed transactions within 24 hours of creation.
+    /// Note: Voided status was merged into Canceled as per DB design v2.
     /// </summary>
-    /// <param name="reason">Reason for voiding the transaction</param>
-    /// <param name="updatedBy">User who initiated the void operation</param>
+    /// <param name="reason">Reason for canceling the transaction</param>
+    /// <param name="updatedBy">User who initiated the cancel operation</param>
     public void MarkAsVoided(string? reason, Guid? updatedBy = null)
     {
         if (Status != TransactionStatus.Authorized && Status != TransactionStatus.Completed)
-            throw new InvalidOperationException($"Cannot void transaction in status {Status}. Only Authorized or Completed transactions can be voided.");
+            throw new InvalidOperationException($"Cannot cancel transaction in status {Status}. Only Authorized or Completed transactions can be canceled.");
         
         var timeSinceCreation = DateTime.UtcNow - CreatedAt;
         if (timeSinceCreation.TotalHours > 24)
-            throw new InvalidOperationException("Cannot void transaction after EOD (24 hours). Use refund instead.");
+            throw new InvalidOperationException("Cannot cancel transaction after EOD (24 hours). Use refund instead.");
         
-        Status = TransactionStatus.Voided;
+        Status = TransactionStatus.Canceled;
         VoidedAt = DateTime.UtcNow;
         VoidReason = reason;
         UpdatedBy = updatedBy;
@@ -303,7 +242,8 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// <returns>Created Refund entity</returns>
     public Refund AddRefund(decimal amount, string currency, string? reason)
     {
-        if (Status != TransactionStatus.Completed && Status != TransactionStatus.PartiallyRefunded)
+        // Allow refund from Completed or Refunded (for partial refunds)
+        if (Status != TransactionStatus.Completed && Status != TransactionStatus.Refunded)
             throw new InvalidOperationException($"Cannot refund transaction in status {Status}");
         
         var remainingAmount = Amount - TotalRefundedAmount;
@@ -336,11 +276,8 @@ public class Transaction : BaseEntity, IAggregateRoot
         refund.MarkAsCompleted(providerRefundId);
         TotalRefundedAmount += refundedAmount;
         
-        // Determine status based on total refunds
-        if (TotalRefundedAmount >= Amount)
-            Status = TransactionStatus.Refunded;
-        else
-            Status = TransactionStatus.PartiallyRefunded;
+        // Always set to Refunded - partial refund is determined by comparing TotalRefundedAmount vs Amount
+        Status = TransactionStatus.Refunded;
         
         AddDomainEvent(new Events.PaymentRefundedEvent(
             TransactionId: Id,
@@ -379,9 +316,8 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// <returns>Created Capture entity</returns>
     public Capture AddCapture(decimal amount, string currency, string? reason)
     {
-        // Validation: Can only capture authorized or partially captured transactions
-        if (Status != TransactionStatus.Authorized && 
-            Status != TransactionStatus.PartiallyCaptured)
+        // Validation: Can only capture authorized transactions (partial capture is determined at runtime)
+        if (Status != TransactionStatus.Authorized)
         {
             throw new InvalidOperationException(
                 $"Cannot capture transaction in status {Status}");
@@ -440,15 +376,12 @@ public class Transaction : BaseEntity, IAggregateRoot
         // Update transaction amounts
         TotalCapturedAmount += capturedAmount;
 
-        // Update transaction status
+        // Update transaction status (partial capture is determined by comparing TotalCapturedAmount vs Amount)
         if (TotalCapturedAmount >= Amount)
         {
             Status = TransactionStatus.Completed;
         }
-        else
-        {
-            Status = TransactionStatus.PartiallyCaptured;
-        }
+        // For partial capture, status remains Authorized until full capture
 
         // Raise domain event
         AddDomainEvent(new Events.PaymentCapturedEvent(
@@ -521,9 +454,8 @@ public class Transaction : BaseEntity, IAggregateRoot
     }
     
     /// <summary>
-    /// Sets the provider transaction ID received from the bank/payment gateway.
+    /// Sets the provider transaction ID. Creates TransactionDetails if needed.
     /// </summary>
-    /// <param name="providerTransactionId">Bank-provided transaction reference ID</param>
     public void SetProviderTransactionId(string providerTransactionId)
     {
         if (string.IsNullOrWhiteSpace(providerTransactionId))
@@ -533,7 +465,16 @@ public class Transaction : BaseEntity, IAggregateRoot
                 nameof(providerTransactionId));
         }
 
-        ProviderTransactionId = providerTransactionId;
+        EnsureDetailsExists();
+        Details!.SetProviderReferences(providerTransactionId, null, null);
+    }
+    
+    private void EnsureDetailsExists()
+    {
+        if (Details == null)
+        {
+            Details = TransactionDetails.Create(Id);
+        }
     }
 
     /// <summary>

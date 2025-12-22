@@ -1,11 +1,13 @@
 namespace Payment.Domain.Enums;
 
+/// <summary>
+/// Payment method type.
+/// Note: 3D Secure mode is now tracked via is_3d_secure boolean and SecureType enum.
+/// </summary>
 public enum PaymentType
 {
-    Non3D,          // DB: NON_3D - 3D Secure olmadan
-    ThreeDPay,      // DB: THREE_D_PAY - 3D Pay modeli
-    ThreeDHost,     // DB: THREE_D_HOST - 3D Host modeli
-    ThreeDModel,    // DB: THREE_D_MODEL - 3D Model (tam kontrol)
-    Recurring,      // DB: RECURRING - Tekrarlayan ödeme
-    Link            // DB: LINK - Ödeme linki
+    Card = 0,           // DB: CARD - Credit/Debit card payment
+    Wallet = 1,         // DB: WALLET - Digital wallet payment
+    BkmExpress = 2,     // DB: BKM_EXPRESS - BKM Express payment
+    BankTransfer = 3    // DB: BANK_TRANSFER - Bank transfer/EFT
 }

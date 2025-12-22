@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Payment.Domain.Entities;
 using Payment.Domain.Enums;
+using Payment.Infrastructure.Persistence.Converters;
 
 namespace Payment.Infrastructure.Persistence.Configurations;
 
@@ -28,7 +29,7 @@ public class CaptureConfiguration : IEntityTypeConfiguration<Capture>
             .IsRequired();
 
         builder.Property(c => c.Status)
-            .HasConversion<string>()
+            .HasConversion(new EnumToScreamingSnakeCaseConverter<SubOperationStatus>())
             .HasMaxLength(20)
             .IsRequired();
 

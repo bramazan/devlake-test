@@ -192,7 +192,7 @@ public class ReconciliationServiceTests
             amount, // amount
             "TRY", // currency
             OperationType.Sale, // operationType
-            PaymentType.Non3D, // paymentType
+            PaymentType.Card, // paymentType
             PaymentMethod.CreditCard, // paymentMethod
             1, // installmentCount
             null, // cardType

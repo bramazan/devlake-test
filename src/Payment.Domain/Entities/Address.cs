@@ -1,53 +1,72 @@
 using Payment.Domain.Common;
 using Payment.Domain.Enums;
-using Payment.Domain.ValueObjects;
 
 namespace Payment.Domain.Entities;
 
 /// <summary>
-/// Birleştirilmiş adres varlığı. Hem fatura hem teslimat adresleri için kullanılır.
-/// FK yönü: Transaction → Address (Address → Transaction DEĞİL)
-/// Bu sayede adresler yeniden kullanılabilir.
+/// Unified address entity for merchants and buyers.
+/// Uses flat structure instead of embedded AddressInfo.
 /// </summary>
 public class Address : BaseEntity
 {
     public AddressType AddressType { get; private set; }
     
-    public string ContactName { get; private set; } = string.Empty;
-
-    public AddressInfo Info { get; private set; }
+    public string? ContactName { get; private set; }
     
-    // Audit fields
-    public Guid? CreatedBy { get; private set; }
-    public Guid? UpdatedBy { get; private set; }
+    // City FK (references City.Code)
+    public string CityCode { get; private set; } = string.Empty;
+    public City? City { get; private set; }
     
-    // Soft delete
+    // Flat address fields (replaces AddressInfo VO)
+    public string Country { get; private set; } = "TUR";
+    public string AddressLine { get; private set; } = string.Empty;
+    public string? PostalCode { get; private set; }
+    
     public bool IsActive { get; private set; } = true;
     
-#pragma warning disable CS8618
     private Address() { } // EF Core için
-#pragma warning restore CS8618
-
+    
     public Address(
         AddressType addressType,
-        string contactName,
-        AddressInfo info,
-        Guid? createdBy = null)
+        string cityCode,
+        string addressLine,
+        string? contactName = null,
+        string? postalCode = null,
+        string country = "TUR")
     {
         AddressType = addressType;
+        CityCode = cityCode;
+        AddressLine = addressLine;
         ContactName = contactName;
-        Info = info;
-        CreatedBy = createdBy;
+        PostalCode = postalCode;
+        Country = country;
         IsActive = true;
+    }
+    
+    public void Update(
+        string cityCode,
+        string addressLine,
+        string? contactName = null,
+        string? postalCode = null,
+        string country = "TUR")
+    {
+        CityCode = cityCode;
+        AddressLine = addressLine;
+        ContactName = contactName;
+        PostalCode = postalCode;
+        Country = country;
+        UpdatedAt = DateTime.UtcNow;
     }
     
     public void Deactivate()
     {
         IsActive = false;
+        UpdatedAt = DateTime.UtcNow;
     }
     
     public void Activate()
     {
         IsActive = true;
+        UpdatedAt = DateTime.UtcNow;
     }
 }

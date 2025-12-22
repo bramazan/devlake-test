@@ -1,19 +1,17 @@
 namespace Payment.Domain.Enums;
 
+/// <summary>
+/// Transaction lifecycle status.
+/// Note: 3D Secure states are now tracked in TransactionDetails.
+/// Partial states (PartiallyCaptured, PartiallyRefunded) are calculated at runtime.
+/// </summary>
 public enum TransactionStatus
 {
-    Created,            // DB: CREATED
-    Processing,         // DB: PROCESSING
-    ThreeDInitiated,    // DB: THREE_D_INITIATED - 3DS flow started
-    ThreeDPending,      // DB: THREE_D_PENDING - Waiting for 3DS callback
-    ThreeDCompleted,    // DB: THREE_D_COMPLETED - 3DS verification successful
-    ThreeDFailed,       // DB: THREE_D_FAILED - 3DS verification failed
-    Authorized,         // DB: AUTHORIZED
-    PartiallyCaptured,  // DB: PARTIALLY_CAPTURED - Pre-auth partially captured
-    Completed,          // DB: COMPLETED
-    Failed,             // DB: FAILED
-    Refunded,           // DB: REFUNDED
-    PartiallyRefunded,  // DB: PARTIALLY_REFUNDED
-    Voided,             // DB: VOIDED - Void/Cancel edilmiş
-    Canceled            // DB: CANCELED
+    Created = 0,        // DB: CREATED
+    Processing = 1,     // DB: PROCESSING
+    Authorized = 2,     // DB: AUTHORIZED
+    Completed = 3,      // DB: COMPLETED
+    Failed = 4,         // DB: FAILED
+    Refunded = 5,       // DB: REFUNDED
+    Canceled = 6        // DB: CANCELED (includes former Voided)
 }

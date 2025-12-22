@@ -64,6 +64,8 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<TransactionSplit> TransactionSplits => Set<TransactionSplit>();
     public DbSet<DeadLetterMessage> DeadLetterMessages => Set<DeadLetterMessage>();
     public DbSet<PaymentLink> PaymentLinks => Set<PaymentLink>();
+    public DbSet<City> Cities => Set<City>();
+    public DbSet<TransactionDetails> TransactionDetails => Set<TransactionDetails>();
 
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

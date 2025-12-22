@@ -3,7 +3,6 @@ using Payment.Application.Interfaces;
 using Payment.Contract.Common;
 using Payment.Contract.V1.Merchants;
 using Payment.Domain.Entities;
-using Payment.Domain.ValueObjects;
 using Payment.Domain.Enums;
 
 namespace Payment.Application.Features.Merchants.Commands.CreateMerchant;
@@ -21,26 +20,22 @@ public class CreateMerchantCommandHandler : IRequestHandler<CreateMerchantComman
     {
         var request = command.Request;
 
-        // Note: TCKN Validation should be in Validator or here. 
-        // We rely on FluentValidation (PipelineBehavior) to validate request values before reaching handler.
-
-        var address = new AddressInfo(
-            request.City,
-            request.District,
-            "TUR", // Default country
-            null, // PostalCode missing in CreateMerchantRequest
-            request.Address
+        // Create Address entity first
+        var address = new Address(
+            AddressType.Merchant,
+            request.City, // CityCode
+            request.Address, // AddressLine
+            request.Name // ContactName
         );
+        
+        _dbContext.Addresses.Add(address);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
         var merchant = new Merchant(
             request.Name,
             request.TaxId,
-            request.Mcc,
-            request.Email,
-            request.ContactPhone,
-            address,
             request.IsMarketplace,
-            request.Url
+            addressId: address.Id
         );
 
         _dbContext.Merchants.Add(merchant);
@@ -50,16 +45,16 @@ public class CreateMerchantCommandHandler : IRequestHandler<CreateMerchantComman
             merchant.Id,
             merchant.Name,
             merchant.TaxId,
-            merchant.Mcc,
-            merchant.Email,
-            merchant.ContactPhone,
-            merchant.Address.City,
-            merchant.Address.District,
-            merchant.Address.AddressLine,
+            null, // Mcc removed
+            null, // Email removed
+            null, // ContactPhone removed
+            address.CityCode,
+            null, // District removed
+            address.AddressLine,
             merchant.IsMarketplace,
-            merchant.Url,
-            merchant.Settings,
-            (int)merchant.Status,
+            null, // Url removed
+            null, // Settings removed
+            merchant.IsActive ? 1 : 0, // Status simplified to IsActive
             merchant.IsActive,
             merchant.CreatedAt,
             merchant.UpdatedAt

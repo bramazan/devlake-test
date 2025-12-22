@@ -240,7 +240,7 @@ public class TransactionCaptureTests
             amount: amount,
             currency: "TRY",
             operationType: operationType,
-            paymentType: PaymentType.Non3D,
+            paymentType: PaymentType.Card,
             paymentMethod: PaymentMethod.CreditCard,
             installmentCount: 1,
             maskedCardNumber: "411111******1111",

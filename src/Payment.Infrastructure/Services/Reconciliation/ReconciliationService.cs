@@ -194,7 +194,7 @@ public class ReconciliationService : IReconciliationService
         
         return allTransactions
             .Where(t => t.CreatedAt >= startDateTime && t.CreatedAt <= endDateTime)
-            .Where(t => t.Status == TransactionStatus.Completed || t.Status == TransactionStatus.Refunded || t.Status == TransactionStatus.PartiallyRefunded)
+            .Where(t => t.Status == TransactionStatus.Completed || t.Status == TransactionStatus.Refunded)
             .Where(t => merchantId == null || t.MerchantId == merchantId)
             .ToList();
     }

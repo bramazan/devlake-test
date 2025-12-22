@@ -40,7 +40,7 @@ public class DisputeServiceTests
             100.00m, 
             "TRY", 
             OperationType.Sale, 
-            PaymentType.Non3D, 
+            PaymentType.Card, 
             PaymentMethod.CreditCard,
             1
         );
@@ -73,7 +73,7 @@ public class DisputeServiceTests
             50.00m, 
             "TRY", 
             OperationType.Sale, 
-            PaymentType.Non3D, 
+            PaymentType.Card, 
             PaymentMethod.CreditCard,
             1
         );

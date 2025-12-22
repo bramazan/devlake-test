@@ -6,10 +6,10 @@ namespace Payment.Domain.Entities;
 public class Refund : BaseEntity
 {
     public Guid TransactionId { get; private set; }
-    public decimal Amount { get; private set; }          // DECIMAL(19,4)
-    public string Currency { get; private set; } = string.Empty;
-    public RefundStatus Status { get; private set; }
-    public string? ProviderRefundId { get; private set; } // Banka refund ID
+    public decimal Amount { get; private set; }
+    public string Currency { get; private set; } = "TRY";
+    public SubOperationStatus Status { get; private set; }
+    public string? ProviderRefundId { get; private set; }
     public string? Reason { get; private set; }
     public string? ErrorCode { get; private set; }
     public string? ErrorMessage { get; private set; }
@@ -26,25 +26,25 @@ public class Refund : BaseEntity
         Amount = amount;
         Currency = currency;
         Reason = reason;
-        Status = RefundStatus.Pending;
+        Status = SubOperationStatus.Pending;
     }
     
     public void MarkAsCompleted(string? providerRefundId)
     {
-        if (Status != RefundStatus.Pending)
+        if (Status != SubOperationStatus.Pending)
             throw new InvalidOperationException($"Cannot complete refund in status {Status}");
         
-        Status = RefundStatus.Completed;
+        Status = SubOperationStatus.Success;
         ProviderRefundId = providerRefundId;
         CompletedAt = DateTime.UtcNow;
     }
     
     public void MarkAsFailed(string errorCode, string errorMessage)
     {
-        if (Status != RefundStatus.Pending)
+        if (Status != SubOperationStatus.Pending)
             throw new InvalidOperationException($"Cannot fail refund in status {Status}");
         
-        Status = RefundStatus.Failed;
+        Status = SubOperationStatus.Failed;
         ErrorCode = errorCode;
         ErrorMessage = errorMessage;
     }

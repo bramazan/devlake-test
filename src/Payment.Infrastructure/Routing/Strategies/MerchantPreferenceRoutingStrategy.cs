@@ -5,6 +5,12 @@ using Payment.Infrastructure.Persistence;
 
 namespace Payment.Infrastructure.Routing.Strategies;
 
+/// <summary>
+/// Merchant preference routing strategy.
+/// Note: PreferredBankCode was removed from Merchant entity in data model v2.
+/// This strategy now returns no preference.
+/// TODO: Consider removal or reimplementation with different mechanism.
+/// </summary>
 public class MerchantPreferenceRoutingStrategy : IRoutingStrategy
 {
     private readonly ApplicationDbContext _dbContext;
@@ -18,24 +24,13 @@ public class MerchantPreferenceRoutingStrategy : IRoutingStrategy
 
     public Task<bool> CanHandleAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken)
     {
-        return Task.FromResult(!string.IsNullOrEmpty(merchantId));
+        // PreferredBankCode removed - this strategy no longer applies
+        return Task.FromResult(false);
     }
 
-    public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken)
+    public Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(merchantId) || !Guid.TryParse(merchantId, out var mId))
-        {
-            return Result<IEnumerable<string>>.Failure("Invalid merchant ID", "Routing.InvalidMerchant", "Validation");
-        }
-
-        var merchant = await _dbContext.Merchants
-            .FirstOrDefaultAsync(m => m.Id == mId, cancellationToken);
-
-        if (merchant != null && !string.IsNullOrEmpty(merchant.PreferredBankCode))
-        {
-            return Result<IEnumerable<string>>.Success(new[] { merchant.PreferredBankCode });
-        }
-
-        return Result<IEnumerable<string>>.Failure("No preference set", "Routing.NoPreference", "NotFound");
+        // PreferredBankCode was removed from Merchant entity
+        return Task.FromResult(Result<IEnumerable<string>>.Failure("No preference set", "Routing.NoPreference", "NotFound"));
     }
 }

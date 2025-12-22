@@ -8,22 +8,36 @@ public class BuyerConfiguration : IEntityTypeConfiguration<Buyer>
 {
     public void Configure(EntityTypeBuilder<Buyer> builder)
     {
-        
         builder.HasKey(b => b.Id);
         
-        builder.Property(b => b.Name).HasMaxLength(100).IsRequired();
-        builder.Property(b => b.Surname).HasMaxLength(100).IsRequired();
-        builder.Property(b => b.Email).HasMaxLength(255).IsRequired();
-        builder.Property(b => b.Phone).HasMaxLength(20);
-        builder.Property(b => b.IdentityNumber).HasMaxLength(20);
-        builder.Property(b => b.Locale).HasMaxLength(10);
+        builder.Property(b => b.Email)
+            .HasMaxLength(255);
         
-        // Soft delete
-        builder.Property(b => b.IsActive).HasDefaultValue(true);
+        builder.Property(b => b.Phone)
+            .HasMaxLength(20);
         
-        builder.HasIndex(b => b.TransactionId).IsUnique();
+        builder.Property(b => b.IpAddress)
+            .HasMaxLength(45); // IPv6 max length
         
-        // Query filter for soft delete
-        builder.HasQueryFilter(b => b.IsActive);
+        // Address FKs
+        builder.HasOne(b => b.BillingAddress)
+            .WithMany()
+            .HasForeignKey(b => b.BillingAddressId)
+            .OnDelete(DeleteBehavior.SetNull);
+        
+        builder.HasOne(b => b.ShippingAddress)
+            .WithMany()
+            .HasForeignKey(b => b.ShippingAddressId)
+            .OnDelete(DeleteBehavior.SetNull);
+        
+        // Transaction relationship (optional 1:1)
+        builder.HasOne(b => b.Transaction)
+            .WithOne(t => t.Buyer)
+            .HasForeignKey<Buyer>(b => b.TransactionId)
+            .OnDelete(DeleteBehavior.SetNull);
+        
+        // Indexes
+        builder.HasIndex(b => b.Email);
+        builder.HasIndex(b => b.TransactionId);
     }
 }

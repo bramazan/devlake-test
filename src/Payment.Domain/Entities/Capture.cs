@@ -7,8 +7,8 @@ public class Capture : BaseEntity
 {
     public Guid TransactionId { get; private set; }
     public decimal Amount { get; private set; }
-    public string Currency { get; private set; } = string.Empty;
-    public CaptureStatus Status { get; private set; }
+    public string Currency { get; private set; } = "TRY";
+    public SubOperationStatus Status { get; private set; }
     public string? ProviderCaptureId { get; private set; }
     public string? Reason { get; private set; }
     public string? ErrorCode { get; private set; }
@@ -31,27 +31,27 @@ public class Capture : BaseEntity
         Amount = amount;
         Currency = currency;
         Reason = reason;
-        Status = CaptureStatus.Pending;
+        Status = SubOperationStatus.Pending;
     }
 
     public void MarkAsCompleted(string? providerCaptureId)
     {
-        if (Status != CaptureStatus.Pending)
+        if (Status != SubOperationStatus.Pending)
             throw new InvalidOperationException(
                 $"Cannot complete capture in status {Status}");
 
-        Status = CaptureStatus.Completed;
+        Status = SubOperationStatus.Success;
         ProviderCaptureId = providerCaptureId;
         CompletedAt = DateTime.UtcNow;
     }
 
     public void MarkAsFailed(string errorCode, string errorMessage)
     {
-        if (Status != CaptureStatus.Pending)
+        if (Status != SubOperationStatus.Pending)
             throw new InvalidOperationException(
                 $"Cannot mark capture as failed in status {Status}");
 
-        Status = CaptureStatus.Failed;
+        Status = SubOperationStatus.Failed;
         ErrorCode = errorCode;
         ErrorMessage = errorMessage;
     }

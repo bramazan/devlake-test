@@ -51,13 +51,7 @@ public class UpdateSplitRulesHandlerTests
         var merchant = new Merchant(
             "Test Merch", 
             "111", 
-            "123", 
-            "test@test.com", 
-            "555", 
-            new AddressInfo("City", "Dist", "Country", "Zip", "Addr"), 
-            false, 
-            "http://url", 
-            "{}"
+            false // isMarketplace
         );
         
         _merchantRepositoryMock.Setup(x => x.GetByIdAsync(merchantId, It.IsAny<CancellationToken>()))

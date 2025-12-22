@@ -1,0 +1,62 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Payment.Domain.Entities;
+using Payment.Domain.Enums;
+using Payment.Infrastructure.Persistence.Converters;
+
+namespace Payment.Infrastructure.Persistence.Configurations;
+
+public class TransactionDetailsConfiguration : IEntityTypeConfiguration<TransactionDetails>
+{
+    public void Configure(EntityTypeBuilder<TransactionDetails> builder)
+    {
+        // TransactionId is primary key (1:1 with Transaction)
+        builder.HasKey(d => d.TransactionId);
+        
+        builder.Property(d => d.IpAddress)
+            .HasMaxLength(45); // IPv6 max length
+        
+        // Provider response info
+        builder.Property(d => d.ProviderTransactionId)
+            .HasMaxLength(100);
+        
+        builder.Property(d => d.AuthCode)
+            .HasMaxLength(20);
+        
+        builder.Property(d => d.HostReference)
+            .HasMaxLength(50);
+        
+        // 3D Secure fields
+        builder.Property(d => d.SecureType)
+            .HasConversion(new EnumToScreamingSnakeCaseConverter<SecureType>())
+            .HasMaxLength(20);
+        
+        builder.Property(d => d.MdStatus)
+            .HasMaxLength(1);
+        
+        builder.Property(d => d.Cavv)
+            .HasMaxLength(50);
+        
+        builder.Property(d => d.Eci)
+            .HasMaxLength(2);
+        
+        builder.Property(d => d.Xid)
+            .HasMaxLength(50);
+        
+        builder.Property(d => d.ThreeDsServerTransId)
+            .HasMaxLength(50);
+        
+        // Error handling
+        builder.Property(d => d.ErrorCode)
+            .HasMaxLength(20);
+        
+        builder.Property(d => d.ErrorMessage);
+        
+        // JSONB fields
+        builder.Property(d => d.CustomData)
+            .HasColumnType("jsonb");
+        
+        builder.Property(d => d.ProviderRawResponse)
+            .HasColumnType("jsonb");
+    }
+}

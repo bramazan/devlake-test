@@ -1,5 +1,8 @@
 namespace Payment.Domain.Enums;
 
+/// <summary>
+/// Turkish bank card loyalty programs/brands.
+/// </summary>
 public enum CardBrand
 {
     Bonus = 1,
@@ -9,7 +12,6 @@ public enum CardBrand
     CardFinans = 5,
     Paraf = 6,
     Advantage = 7,
-    Combo = 8,
-    SaglamKart = 9,
-    None = 99
+    Bankkart = 8,     // Added per DB design v2
+    Other = 99        // Renamed from None
 }

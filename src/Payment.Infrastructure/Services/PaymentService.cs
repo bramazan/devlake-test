@@ -131,10 +131,11 @@ public class PaymentService : IPaymentService
                 amount: request.Amount.Amount,
                 currency: request.Amount.Currency,
                 operationType: OperationType.Sale,
-                paymentType: PaymentType.Non3D,
-                paymentMethod: PaymentMethod.CreditCard,
+                paymentType: PaymentType.Card,
                 installmentCount: request.Installment,
+                is3DSecure: false,
                 externalId: request.TransactionId,
+                bankCode: connectorConfig.Connector?.Bank?.Code,
                 maskedCardNumber: maskedPan,
                 cardBrand: cardBrand,
                 cardHolderName: cardHolderName
@@ -143,33 +144,27 @@ public class PaymentService : IPaymentService
             if (request.Customer != null)
             {
                 var buyer = new Buyer(
-                    transaction.Id,
-                    request.Customer.Name ?? "Unknown",
-                    "", // Surname
-                    request.Customer.Email ?? "unknown@example.com",
-                    request.Customer.Phone,
-                    request.Customer.Id,
-                    "tr-TR"
+                    email: request.Customer.Email,
+                    phone: request.Customer.Phone,
+                    ipAddress: request.Customer.Ip,
+                    transactionId: transaction.Id
                 );
+                
+                // Add billing address if provided
+                if (request.BillingAddress != null)
+                {
+                    var billingAddress = new Address(
+                        AddressType.Billing,
+                        request.BillingAddress.City ?? "34", // Default Istanbul
+                        request.BillingAddress.Address ?? "Unknown",
+                        request.BillingAddress.ContactName
+                    );
+                    _dbContext.Addresses.Add(billingAddress);
+                    buyer.SetBillingAddress(billingAddress);
+                }
+                
+                _dbContext.Buyers.Add(buyer);
                 transaction.SetBuyer(buyer);
-            }
-
-            if (request.BillingAddress != null)
-            {
-                var addressInfo = new AddressVO(
-                    request.BillingAddress.City ?? "Unknown",
-                    null, // District not in request
-                    request.BillingAddress.Country ?? "TUR",
-                    null, // PostalCode not in request
-                    request.BillingAddress.Address ?? "Unknown"
-                );
-
-                var billingAddress = new Address(
-                    AddressType.Billing,
-                    request.BillingAddress.ContactName ?? "Unknown",
-                    addressInfo
-                );
-                transaction.SetBillingAddress(billingAddress);
             }
 
             await _transactionRepository.AddAsync(transaction, ct);
@@ -223,7 +218,7 @@ public class PaymentService : IPaymentService
             // 8. Update Transaction based on result
             if (resultData.Response != null && resultData.Response.IsSuccess)
             {
-                transaction.MarkAsCompleted(transaction.Amount);
+                transaction.MarkAsCompleted();
 
                 try
                 {
@@ -460,7 +455,7 @@ public class PaymentService : IPaymentService
             if (expiryTime.HasValue && DateTime.UtcNow > expiryTime.Value)
             {
                 _logger.LogWarning("3DS Callback failed: Session expired. SessionId={SessionId}", sessionId);
-                transaction.MarkAsThreeDFailed("SESSION_EXPIRED", "3DS session has expired");
+                transaction.MarkAsFailed("SESSION_EXPIRED", "3DS session has expired");
                 _transactionRepository.Update(transaction);
                 await _dbContext.SaveChangesAsync(ct);
 
@@ -474,8 +469,8 @@ public class PaymentService : IPaymentService
                 });
             }
 
-            // 3. Check transaction not already processed
-            if (transaction.Status != TransactionStatus.ThreeDInitiated)
+            // 3. Check transaction not already processed (should be Processing with 3DS initiated)
+            if (transaction.Status != TransactionStatus.Processing || transaction.ThreeDSessionId == null)
             {
                 _logger.LogWarning("3DS Callback failed: Already processed. SessionId={SessionId}, Status={Status}", 
                     sessionId, transaction.Status);
@@ -521,7 +516,7 @@ public class PaymentService : IPaymentService
 
             if (isSuccessful)
             {
-                transaction.MarkAsThreeDCompleted();
+                transaction.MarkAsAuthorized();
                 _logger.LogInformation("3DS Callback completed successfully: TransactionId={TransactionId}", 
                     transaction.Id);
             }
@@ -529,7 +524,7 @@ public class PaymentService : IPaymentService
             {
                 var errorCode = verificationResult.ErrorMessage ?? "3DS_VERIFICATION_FAILED";
                 var errorMessage = $"3DS verification failed. mdStatus={mdStatus}";
-                transaction.MarkAsThreeDFailed(errorCode, errorMessage);
+                transaction.MarkAsFailed(errorCode, errorMessage);
                 _logger.LogWarning("3DS Callback failed: TransactionId={TransactionId}, mdStatus={mdStatus}", 
                     transaction.Id, mdStatus);
             }
@@ -575,7 +570,7 @@ public class PaymentService : IPaymentService
             }
 
             // 2. Validate Transaction Status (must be ThreeDCompleted)
-            if (transaction.Status != TransactionStatus.ThreeDCompleted)
+            if (transaction.Status != TransactionStatus.Authorized)
             {
                 // Check if already completed (idempotency)
                 if (transaction.Status == TransactionStatus.Completed)
@@ -641,7 +636,7 @@ public class PaymentService : IPaymentService
             // 7. Update Transaction based on result
             if (resultData.Response != null && resultData.Response.IsSuccess)
             {
-                transaction.MarkAsCompleted(transaction.Amount);
+                transaction.MarkAsCompleted();
 
                 _transactionRepository.Update(transaction);
                 await _dbContext.SaveChangesAsync(ct);
@@ -1105,7 +1100,7 @@ public class PaymentService : IPaymentService
             var captureRequest = new DomainModel.CaptureRequest
             {
                 // Use ProviderTransactionId if available, fallback to OrderId for backward compatibility
-                ProviderTransactionId = transaction.ProviderTransactionId ?? transaction.OrderId,
+                ProviderTransactionId = transaction.Details?.ProviderTransactionId ?? transaction.OrderId,
                 Amount = captureAmount,
                 Currency = captureCurrency,
                 Reason = reason

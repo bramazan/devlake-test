@@ -33,7 +33,7 @@ public class GetInstallmentsQueryHandler : IRequestHandler<GetInstallmentsQuery,
         )).ToList();
 
         // CardBrand mapping (if needed, defaulting to None or parsing CardAssociation)
-        var cardBrand = CardBrand.None;
+        var cardBrand = CardBrand.Other;
 
         var response = new InstallmentResponse(
             result.BinNumber,

@@ -7,6 +7,9 @@ namespace Payment.Infrastructure.Services;
 
 /// <summary>
 /// Implementation of IDccService for Dynamic Currency Conversion operations.
+/// Note: DCC configuration was removed from Merchant entity in data model v2.
+/// This service now uses default configuration.
+/// TODO: Implement DCC configuration via separate table or settings.
 /// </summary>
 public class DccService : IDccService
 {
@@ -17,6 +20,7 @@ public class DccService : IDccService
     // Visa/Mastercard DCC guidelines: max spread 6%
     private const decimal MaxSpreadRate = 0.06m;
     private const decimal MinSpreadRate = 0.02m;
+    private const decimal DefaultSpreadRate = 0.035m; // 3.5% default
     
     // DCC offer validity period (5 minutes)
     private static readonly TimeSpan OfferValidityPeriod = TimeSpan.FromMinutes(5);
@@ -51,7 +55,7 @@ public class DccService : IDccService
                 "Validation");
         }
 
-        // Get merchant configuration
+        // Verify merchant exists
         var merchant = await _context.Merchants.FindAsync(new object[] { merchantId }, ct);
         if (merchant == null)
         {
@@ -59,27 +63,9 @@ public class DccService : IDccService
             return Result<DccOffer>.Failure("Merchant not found", "Merchant.NotFound", "NotFound");
         }
 
-        if (!merchant.DccEnabled)
-        {
-            _logger.LogInformation("DCC not enabled for merchant: {MerchantId}", merchantId);
-            return Result<DccOffer>.Failure(
-                "DCC is not enabled for this merchant",
-                "DCC_NOT_ENABLED_FOR_MERCHANT",
-                "Validation");
-        }
-
-        // Validate spread rate
-        var spreadRate = merchant.DccMarkupRate;
-        if (spreadRate < MinSpreadRate || spreadRate > MaxSpreadRate)
-        {
-            _logger.LogError(
-                "Invalid DCC spread rate for merchant {MerchantId}: {SpreadRate}. Must be between {Min} and {Max}",
-                merchantId, spreadRate, MinSpreadRate, MaxSpreadRate);
-            return Result<DccOffer>.Failure(
-                $"DCC spread rate must be between {MinSpreadRate:P} and {MaxSpreadRate:P}",
-                "DCC_INVALID_SPREAD_RATE",
-                "Validation");
-        }
+        // DCC configuration removed from Merchant - using default spread rate
+        // TODO: Implement DCC configuration via separate settings/table
+        var spreadRate = DefaultSpreadRate;
 
         // Get base exchange rate
         var exchangeRateResult = await _exchangeRateService.GetExchangeRateAsync(
@@ -132,11 +118,11 @@ public class DccService : IDccService
             "Checking DCC eligibility: BIN={BIN}, MerchantCurrency={MerchantCurrency}, MerchantId={MerchantId}",
             binNumber, merchantCurrency, merchantId);
 
-        // Get merchant configuration
+        // Verify merchant exists
         var merchant = await _context.Merchants.FindAsync(new object[] { merchantId }, ct);
-        if (merchant == null || !merchant.DccEnabled)
+        if (merchant == null)
         {
-            _logger.LogInformation("DCC not eligible: merchant not found or DCC disabled");
+            _logger.LogInformation("DCC not eligible: merchant not found");
             return Result<bool>.Success(false);
         }
 

@@ -20,7 +20,7 @@ public class TransactionTests
             100m,
             "TRY",
             OperationType.Sale,
-            PaymentType.Non3D,
+            PaymentType.Card,
             PaymentMethod.CreditCard);
 
         // Act
@@ -45,7 +45,7 @@ public class TransactionTests
             50m,
             "USD",
             OperationType.Sale,
-            PaymentType.Non3D,
+            PaymentType.Card,
             PaymentMethod.CreditCard);
 
         // Act
@@ -91,7 +91,7 @@ public class TransactionTests
             100.00m,
             "TRY",
             OperationType.Sale,
-            PaymentType.Non3D,
+            PaymentType.Card,
             PaymentMethod.CreditCard,
             1,
             null,
@@ -296,7 +296,7 @@ public class TransactionTests
             amount,
             currency,
             OperationType.Sale,
-            PaymentType.Non3D,
+            PaymentType.Card,
             PaymentMethod.CreditCard);
         
         transaction.MarkAsCompleted(amount);

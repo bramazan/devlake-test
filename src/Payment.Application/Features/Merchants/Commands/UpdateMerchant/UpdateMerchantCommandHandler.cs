@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Payment.Application.Interfaces;
 using Payment.Contract.Common;
 using Payment.Contract.V1.Merchants;
+using Payment.Domain.Entities;
 using Payment.Domain.Enums;
-using Payment.Domain.ValueObjects;
 
 namespace Payment.Application.Features.Merchants.Commands.UpdateMerchant;
 
@@ -22,6 +22,7 @@ public class UpdateMerchantCommandHandler : IRequestHandler<UpdateMerchantComman
         var request = command.Request;
 
         var merchant = await _dbContext.Merchants
+            .Include(m => m.Address)
             .FirstOrDefaultAsync(m => m.Id == request.Id, cancellationToken);
 
         if (merchant == null)
@@ -29,23 +30,36 @@ public class UpdateMerchantCommandHandler : IRequestHandler<UpdateMerchantComman
             return Result<MerchantResponse>.Failure("Merchant not found.");
         }
 
-        var address = new AddressInfo(
-            request.City,
-            request.District,
-            "TUR",
-            null,
-            request.Address
-        );
+        // Update or create address
+        if (merchant.Address != null)
+        {
+            merchant.Address.Update(
+                request.City,
+                request.Address,
+                null, // contactName
+                null  // postalCode
+            );
+        }
+        else
+        {
+            var address = new Address(
+                AddressType.Merchant,
+                request.City,
+                request.Address
+            );
+            _dbContext.Addresses.Add(address);
+            merchant.SetAddress(address);
+        }
 
+        // Update merchant (simplified - no more Mcc, Email, etc.)
         merchant.Update(
             request.Name,
-            request.Email,
-            request.ContactPhone,
-            address,
-            request.Url,
-            request.Settings,
-            request.IsActive,
-            (MerchantStatus)request.Status
+            null, // legalName
+            null, // taxOffice
+            null, // bkmMemberId
+            null, // iban
+            merchant.AddressId,
+            request.IsActive
         );
 
         _dbContext.Merchants.Update(merchant);
@@ -55,16 +69,16 @@ public class UpdateMerchantCommandHandler : IRequestHandler<UpdateMerchantComman
             merchant.Id,
             merchant.Name,
             merchant.TaxId,
-            merchant.Mcc,
-            merchant.Email,
-            merchant.ContactPhone,
-            merchant.Address.City,
-            merchant.Address.District,
-            merchant.Address.AddressLine,
+            null, // Mcc removed
+            null, // Email removed
+            null, // ContactPhone removed
+            merchant.Address?.CityCode,
+            null, // District removed
+            merchant.Address?.AddressLine,
             merchant.IsMarketplace,
-            merchant.Url,
-            merchant.Settings,
-            (int)merchant.Status,
+            null, // Url removed
+            null, // Settings removed
+            merchant.IsActive ? 1 : 0,
             merchant.IsActive,
             merchant.CreatedAt,
             merchant.UpdatedAt

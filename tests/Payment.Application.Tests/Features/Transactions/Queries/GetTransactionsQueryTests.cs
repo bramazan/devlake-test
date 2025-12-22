@@ -4,7 +4,6 @@ using Payment.Application.Features.Transactions.Queries;
 using Payment.Application.Interfaces;
 using Payment.Domain.Entities;
 using Payment.Domain.Enums;
-using Payment.Domain.ValueObjects;
 using Payment.Infrastructure.Persistence;
 using Xunit;
 
@@ -30,62 +29,56 @@ public class GetTransactionsQueryTests : IDisposable
         _dbContext.Database.EnsureDeleted();
         _dbContext.Dispose();
     }
+    
+    private Merchant CreateTestMerchant(string taxId)
+    {
+        var merchant = new Merchant("Test Merchant", taxId, false);
+        merchant.Id = Guid.NewGuid();
+        return merchant;
+    }
+    
+    private ConnectorConfiguration CreateTestConfig()
+    {
+        var config = new ConnectorConfiguration(Guid.NewGuid(), 1, "Test", "test", "http://test", null, null, null, null, null, true);
+        config.Id = Guid.NewGuid();
+        return config;
+    }
+    
+    private Transaction CreateTestTransaction(Guid merchantId, Guid configId, string orderId, decimal amount, Merchant merchant, ConnectorConfiguration config)
+    {
+        return new Transaction(merchantId, configId, orderId, amount, "TRY", OperationType.Sale, PaymentType.Card, 1, false)
+        {
+            Id = Guid.NewGuid(),
+            Merchant = merchant,
+            ConnectorConfig = config,
+            MaskedCardNumber = "411111XXXXXX1111",
+            CardBrand = "Visa",
+            CardHolderName = "Test User"
+        };
+    }
 
     [Fact]
     public async Task Handle_ShouldReturnPaginatedTransactions_WhenNoFiltersApplied()
     {
         // Arrange
-        var merchant = new Merchant(
-            "Merchant 1", 
-            "TAX1", 
-            "1111", 
-            "m1@test.com", 
-            "123456", 
-            new AddressInfo("City", "District", "Line", "TUR", "12345"), 
-            false);
-        merchant.Id = Guid.NewGuid();
-        
+        var merchant = CreateTestMerchant("TAX1");
         _dbContext.Merchants.Add(merchant);
         await _dbContext.SaveChangesAsync();
 
-        var config = new ConnectorConfiguration(Guid.NewGuid(), 1, "Test", "test", "http://test", null, null, null, null, null, true);
-        config.Id = Guid.NewGuid();
+        var config = CreateTestConfig();
         _dbContext.ConnectorConfigurations.Add(config);
         await _dbContext.SaveChangesAsync();
 
         var transactions = new List<Transaction>
         {
-            new Transaction(merchant.Id, config.ConfigurationId, "ORD1", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard) 
-            { 
-                Id = Guid.NewGuid(), 
-                CreatedAt = DateTime.UtcNow.AddMinutes(-1),
-                Merchant = merchant,
-                ConnectorConfig = config,
-                MaskedCardNumber = "411111XXXXXX1111",
-                CardBrand = "Visa",
-                CardHolderName = "Test User"
-            },
-            new Transaction(merchant.Id, config.ConfigurationId, "ORD2", 200, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard) 
-            { 
-                Id = Guid.NewGuid(), 
-                CreatedAt = DateTime.UtcNow.AddMinutes(-2),
-                Merchant = merchant,
-                ConnectorConfig = config,
-                MaskedCardNumber = "411111XXXXXX1111",
-                CardBrand = "Visa",
-                CardHolderName = "Test User"
-            },
-            new Transaction(merchant.Id, config.ConfigurationId, "ORD3", 300, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard) 
-            { 
-                Id = Guid.NewGuid(), 
-                CreatedAt = DateTime.UtcNow.AddMinutes(-3),
-                Merchant = merchant,
-                ConnectorConfig = config,
-                MaskedCardNumber = "411111XXXXXX1111",
-                CardBrand = "Visa",
-                CardHolderName = "Test User"
-            }
+            CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD1", 100, merchant, config),
+            CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD2", 200, merchant, config),
+            CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD3", 300, merchant, config)
         };
+        
+        transactions[0].CreatedAt = DateTime.UtcNow.AddMinutes(-1);
+        transactions[1].CreatedAt = DateTime.UtcNow.AddMinutes(-2);
+        transactions[2].CreatedAt = DateTime.UtcNow.AddMinutes(-3);
 
         _dbContext.Transactions.AddRange(transactions);
         await _dbContext.SaveChangesAsync();
@@ -110,44 +103,19 @@ public class GetTransactionsQueryTests : IDisposable
     public async Task Handle_ShouldFilterByStatus_WhenStatusProvided()
     {
         // Arrange
-        var merchant = new Merchant(
-            "Merchant 1", 
-            "TAX2", 
-            "1111", 
-            "m2@test.com", 
-            "123456", 
-            new AddressInfo("City", "District", "Line", "TUR", "12345"), 
-            false);
-        merchant.Id = Guid.NewGuid();
-
+        var merchant = CreateTestMerchant("TAX2");
         _dbContext.Merchants.Add(merchant);
         await _dbContext.SaveChangesAsync();
 
-        var config = new ConnectorConfiguration(Guid.NewGuid(), 1, "Test", "test", "http://test", null, null, null, null, null, true);
-        config.Id = Guid.NewGuid();
+        var config = CreateTestConfig();
         _dbContext.ConnectorConfigurations.Add(config);
         await _dbContext.SaveChangesAsync();
 
-        var t1 = new Transaction(merchant.Id, config.ConfigurationId, "ORD4", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
-        {
-            Id = Guid.NewGuid(),
-            Status = TransactionStatus.Completed,
-            Merchant = merchant,
-            ConnectorConfig = config,
-            MaskedCardNumber = "411111XXXXXX1111",
-            CardBrand = "Visa",
-            CardHolderName = "Test User"
-        };
-        var t2 = new Transaction(merchant.Id, config.ConfigurationId, "ORD5", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
-        {
-            Id = Guid.NewGuid(),
-            Status = TransactionStatus.Failed,
-            Merchant = merchant,
-            ConnectorConfig = config,
-            MaskedCardNumber = "411111XXXXXX1111",
-            CardBrand = "Visa",
-            CardHolderName = "Test User"
-        };
+        var t1 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD4", 100, merchant, config);
+        t1.Status = TransactionStatus.Completed;
+        
+        var t2 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD5", 100, merchant, config);
+        t2.Status = TransactionStatus.Failed;
 
         _dbContext.Transactions.AddRange(new[] { t1, t2 });
         await _dbContext.SaveChangesAsync();
@@ -167,55 +135,24 @@ public class GetTransactionsQueryTests : IDisposable
     public async Task Handle_ShouldFilterByDateRange_WhenDatesProvided()
     {
         // Arrange
-        var merchant = new Merchant(
-            "Merchant 1", 
-            "TAX3", 
-            "1111", 
-            "m3@test.com", 
-            "123456", 
-            new AddressInfo("City", "District", "Line", "TUR", "12345"), 
-            false);
-        merchant.Id = Guid.NewGuid();
-
+        var merchant = CreateTestMerchant("TAX3");
         _dbContext.Merchants.Add(merchant);
         await _dbContext.SaveChangesAsync();
 
-        var config = new ConnectorConfiguration(Guid.NewGuid(), 1, "Test", "test", "http://test", null, null, null, null, null, true);
-        config.Id = Guid.NewGuid();
+        var config = CreateTestConfig();
         _dbContext.ConnectorConfigurations.Add(config);
         await _dbContext.SaveChangesAsync();
 
         var now = DateTime.UtcNow;
-        var t1 = new Transaction(merchant.Id, config.ConfigurationId, "ORD6", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
-        {
-            Id = Guid.NewGuid(),
-            CreatedAt = now.AddDays(-5),
-            Merchant = merchant,
-            ConnectorConfig = config,
-            MaskedCardNumber = "411111XXXXXX1111",
-            CardBrand = "Visa",
-            CardHolderName = "Test User"
-        };
-        var t2 = new Transaction(merchant.Id, config.ConfigurationId, "ORD7", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
-        {
-            Id = Guid.NewGuid(),
-            CreatedAt = now.AddDays(-2),
-            Merchant = merchant,
-            ConnectorConfig = config,
-            MaskedCardNumber = "411111XXXXXX1111",
-            CardBrand = "Visa",
-            CardHolderName = "Test User"
-        };
-        var t3 = new Transaction(merchant.Id, config.ConfigurationId, "ORD8", 100, "TRY", OperationType.Sale, PaymentType.Non3D, PaymentMethod.CreditCard)
-        {
-            Id = Guid.NewGuid(),
-            CreatedAt = now,
-            Merchant = merchant,
-            ConnectorConfig = config,
-            MaskedCardNumber = "411111XXXXXX1111",
-            CardBrand = "Visa",
-            CardHolderName = "Test User"
-        };
+        
+        var t1 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD6", 100, merchant, config);
+        t1.CreatedAt = now.AddDays(-5);
+        
+        var t2 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD7", 100, merchant, config);
+        t2.CreatedAt = now.AddDays(-2);
+        
+        var t3 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD8", 100, merchant, config);
+        t3.CreatedAt = now;
 
         _dbContext.Transactions.AddRange(new[] { t1, t2, t3 });
         await _dbContext.SaveChangesAsync();

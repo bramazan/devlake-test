@@ -2,49 +2,68 @@ using Payment.Domain.Common;
 
 namespace Payment.Domain.Entities;
 
+/// <summary>
+/// Buyer information. Optional - some transactions may not have buyer details.
+/// </summary>
 public class Buyer : BaseEntity
 {
-    public Guid TransactionId { get; private set; }
-    public Transaction Transaction { get; private set; } = null!;
+    public Guid? TransactionId { get; private set; }
+    public Transaction? Transaction { get; private set; }
     
-    public string Name { get; private set; } = string.Empty;
-    public string Surname { get; private set; } = string.Empty;
-    public string Email { get; private set; } = string.Empty;
+    // Address FKs (as per DB design v2)
+    public Guid? BillingAddressId { get; private set; }
+    public Address? BillingAddress { get; private set; }
+    
+    public Guid? ShippingAddressId { get; private set; }
+    public Address? ShippingAddress { get; private set; }
+    
+    // Contact info
+    public string? Email { get; private set; }
     public string? Phone { get; private set; }
-    public string? IdentityNumber { get; private set; }
-    public string? Locale { get; private set; }
     
-    // Soft delete
-    public bool IsActive { get; private set; } = true;
+    // IP Address (PostgreSQL inet type - stored as string)
+    public string? IpAddress { get; private set; }
     
     private Buyer() { } // EF Core için
     
     public Buyer(
-        Guid transactionId,
-        string name,
-        string surname,
-        string email,
+        string? email = null,
         string? phone = null,
-        string? identityNumber = null,
-        string? locale = null)
+        string? ipAddress = null,
+        Guid? transactionId = null)
     {
-        TransactionId = transactionId;
-        Name = name;
-        Surname = surname;
         Email = email;
         Phone = phone;
-        IdentityNumber = identityNumber;
-        Locale = locale;
-        IsActive = true;
+        IpAddress = ipAddress;
+        TransactionId = transactionId;
     }
     
-    public void Deactivate()
+    public void SetTransaction(Guid transactionId)
     {
-        IsActive = false;
+        TransactionId = transactionId;
     }
     
-    public void Activate()
+    public void SetBillingAddress(Address address)
     {
-        IsActive = true;
+        BillingAddress = address;
+        BillingAddressId = address.Id;
+    }
+    
+    public void SetShippingAddress(Address address)
+    {
+        ShippingAddress = address;
+        ShippingAddressId = address.Id;
+    }
+    
+    public void SetIpAddress(string ipAddress)
+    {
+        IpAddress = ipAddress;
+    }
+    
+    public void UpdateContact(string? email, string? phone)
+    {
+        Email = email;
+        Phone = phone;
+        UpdatedAt = DateTime.UtcNow;
     }
 }
