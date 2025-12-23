@@ -6,11 +6,11 @@ namespace Payment.Domain.Enums;
 public enum SecureType
 {
     /// <summary>Non-3D Secure transaction</summary>
-    Non3D = 0,
+    Non_3d = 0,
     
     /// <summary>3D Secure Version 1.0</summary>
-    ThreeDSv1 = 1,
+    ThreedsV1 = 1,
     
     /// <summary>3D Secure Version 2.0</summary>
-    ThreeDSv2 = 2
+    ThreedsV2 = 2
 }

@@ -141,7 +141,7 @@ public class PaymentService : IPaymentService
                 currency: request.Amount.Currency,
                 operationType: OperationType.Sale,
                 paymentType: PaymentType.Card,
-                installmentCount: request.Installment,
+                installmentCount: (short)request.Installment,
                 is3DSecure: false,
                 externalId: request.ExternalId,
                 bankCode: connectorConfig.Connector?.Bank?.Code,

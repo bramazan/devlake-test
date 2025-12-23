@@ -108,9 +108,9 @@ public class ApplicationDbContext : DbContext, IAppDbContext
         {
             entity.ToTable("transaction_splits");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.PlatformAmount).HasColumnType("decimal(18,2)");
-            entity.Property(e => e.SubMerchantAmount).HasColumnType("decimal(18,2)");
-            entity.Property(e => e.RemainingAmount).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.PlatformAmount).HasColumnType("decimal(19,4)");
+            entity.Property(e => e.SubMerchantAmount).HasColumnType("decimal(19,4)");
+            entity.Property(e => e.RemainingAmount).HasColumnType("decimal(19,4)");
             entity.HasIndex(e => e.TransactionId);
         });
 

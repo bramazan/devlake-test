@@ -20,7 +20,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     
     // Payment classification
     public PaymentType PaymentType { get; internal set; }
-    public int InstallmentCount { get; internal set; } = 1;  // 1 = single payment (peşin)
+    public short InstallmentCount { get; internal set; } = 1;  // 1 = single payment (peşin)
     public bool Is3DSecure { get; internal set; } = false;
     public bool IsActive { get; internal set; } = true;
     
@@ -61,7 +61,7 @@ public class Transaction : BaseEntity, IAggregateRoot
         string currency,
         OperationType operationType,
         PaymentType paymentType,
-        int installmentCount = 1,
+        short installmentCount = 1,
         bool is3DSecure = false,
         string? externalId = null,
         string? description = null,
@@ -159,7 +159,7 @@ public class Transaction : BaseEntity, IAggregateRoot
         Status = TransactionStatus.Processing;
 
         EnsureDetailsExists();
-        Details!.InitThreeDS(SecureType.ThreeDSv2);
+        Details!.InitThreeDS(SecureType.ThreedsV2);
     }
     
     // Refund Domain Methods

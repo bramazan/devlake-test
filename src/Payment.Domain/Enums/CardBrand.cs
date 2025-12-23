@@ -9,7 +9,7 @@ public enum CardBrand
     Axess = 2,
     World = 3,
     Maximum = 4,
-    CardFinans = 5,
+    Cardfinans = 5,
     Paraf = 6,
     Advantage = 7,
     Bankkart = 8,     // Added per DB design v2

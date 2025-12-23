@@ -1180,8 +1180,8 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("external_id");
 
-                    b.Property<int>("InstallmentCount")
-                        .HasColumnType("integer")
+                    b.Property<short>("InstallmentCount")
+                        .HasColumnType("smallint")
                         .HasColumnName("installment_count");
 
                     b.Property<bool>("Is3DSecure")
@@ -1409,15 +1409,15 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<decimal>("PlatformAmount")
-                        .HasColumnType("decimal(18,2)")
+                        .HasColumnType("decimal(19,4)")
                         .HasColumnName("platform_amount");
 
                     b.Property<decimal>("RemainingAmount")
-                        .HasColumnType("decimal(18,2)")
+                        .HasColumnType("decimal(19,4)")
                         .HasColumnName("remaining_amount");
 
                     b.Property<decimal>("SubMerchantAmount")
-                        .HasColumnType("decimal(18,2)")
+                        .HasColumnType("decimal(19,4)")
                         .HasColumnName("sub_merchant_amount");
 
                     b.Property<Guid>("TransactionId")
