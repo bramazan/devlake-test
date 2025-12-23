@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
 using Payment.Domain.Enums;
@@ -51,7 +52,23 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+        
+        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
+        {
+            // Use Header for reliable propagation across middleware/handlers
+            httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+            
+            // Also keep Options for debug or if header is stripped
+#if NET6_0_OR_GREATER
+            httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
@@ -95,9 +112,9 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
     {
         var request = new CC5Request
         {
-            Name = routerData.ConnectorConfig.StoreKey?.Expose() ?? string.Empty,
-            Password = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty,
-            ClientId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty,
+            Name = routerData.ConnectorConfig.Username ?? string.Empty,
+            Password = routerData.ConnectorConfig.Password ?? string.Empty,
+            ClientId = routerData.ConnectorConfig.TerminalId ?? string.Empty,
             OrderId = routerData.Request.ProviderTransactionId,
             Type = "PostAuth",
             Total = routerData.Request.Amount.ToString("F2"),
@@ -107,13 +124,43 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.FlowId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
 
         routerData.Response = TransformCaptureResponse(cc5Response, routerData.Request.Amount);
         return routerData;
+    }
+
+    private string GetEndpointUrl(string? extraCredentials)
+    {
+        if (string.IsNullOrWhiteSpace(extraCredentials)) 
+            return "https://entegrasyon.asseco-see.com.tr/fim/api";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(extraCredentials);
+            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
+            {
+                return urlProp.GetString() ?? "https://entegrasyon.asseco-see.com.tr/fim/api";
+            }
+        }
+        catch { }
+        
+        return "https://entegrasyon.asseco-see.com.tr/fim/api";
     }
 
     private CaptureResponse TransformCaptureResponse(CC5Response cc5Response, decimal requestedAmount)

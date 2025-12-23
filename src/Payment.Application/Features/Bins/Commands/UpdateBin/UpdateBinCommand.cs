@@ -3,6 +3,7 @@ using Payment.Application.Interfaces;
 using Payment.Contract.Common;
 using Payment.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Payment.Domain.Enums;
 
 namespace Payment.Application.Features.Bins.Commands.UpdateBin;
 
@@ -28,19 +29,19 @@ public class UpdateBinCommandHandler : IRequestHandler<UpdateBinCommand, Result<
 
     public async Task<Result<Guid>> Handle(UpdateBinCommand request, CancellationToken cancellationToken)
     {
-        var bin = await _context.Bins.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
+        var bin = await _context.BinCodes.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bin == null)
         {
             return Result<Guid>.Failure("Bin not found.", "Bin.NotFound", "NotFound");
         }
 
         // Check for overlapping ranges (excluding current bin)
-        var overlappingRange = await _context.Bins
+        var overlappingRange = await _context.BinCodes
             .Where(b => b.Id != request.Id &&
                 (
-                    (request.BinRangeMin >= b.BinRangeMin && request.BinRangeMin <= b.BinRangeMax) ||
-                    (request.BinRangeMax >= b.BinRangeMin && request.BinRangeMax <= b.BinRangeMax) ||
-                    (request.BinRangeMin <= b.BinRangeMin && request.BinRangeMax >= b.BinRangeMax)
+                    ((int)request.BinRangeMin >= b.BinMin && (int)request.BinRangeMin <= b.BinMax) ||
+                    ((int)request.BinRangeMax >= b.BinMin && (int)request.BinRangeMax <= b.BinMax) ||
+                    ((int)request.BinRangeMin <= b.BinMin && (int)request.BinRangeMax >= b.BinMax)
                 )
             )
             .FirstOrDefaultAsync(cancellationToken);
@@ -48,19 +49,20 @@ public class UpdateBinCommandHandler : IRequestHandler<UpdateBinCommand, Result<
         if (overlappingRange != null)
         {
             return Result<Guid>.Failure(
-                $"BIN range {request.BinRangeMin}-{request.BinRangeMax} overlaps with existing range {overlappingRange.BinRangeMin}-{overlappingRange.BinRangeMax}.",
+                $"BIN range {request.BinRangeMin}-{request.BinRangeMax} overlaps with existing range {overlappingRange.BinMin}-{overlappingRange.BinMax}.",
                 "Bin.RangeOverlap",
                 "Conflict");
         }
 
         bin.Update(
-            request.BinRangeMin,
-            request.BinRangeMax,
+            (int)request.BinRangeMin,
+            (int)request.BinRangeMax,
             request.BankCode,
-            request.CardBrand,
-            request.CardType,
-            request.IsCommercial,
-            request.IsTurkish);
+            null, // BankName
+            Enum.TryParse<CardType>(request.CardType, out var ct) ? ct : null,
+            CardAssociation.Visa,
+            Enum.TryParse<CardBrand>(request.CardBrand, out var cb) ? cb : null,
+            request.IsCommercial);
         
         await _context.SaveChangesAsync(cancellationToken);
 

@@ -16,8 +16,8 @@ public class AkbankTransformer : IConnectorTransformer<AkbankRequest, AkbankResp
             Version = "1.0",
             Auth = new AkbankAuth
             {
-                ClientId = config.ClientId?.Value,
-                Password = config.ClientSecret?.Value,
+                ClientId = config.Username, // Assuming XML auth uses Username/Password
+                Password = config.Password,
                 Mode = "PROD"
             },
             Order = new AkbankOrder

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
 using Payment.Domain.Enums;
@@ -50,7 +51,19 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var akbankResponse = DeserializeFromXml<AkbankResponse>(responseContent);
@@ -95,8 +108,8 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         // Akbank POSNET capture request (key-value pairs)
         var formData = new Dictionary<string, string>
         {
-            ["mid"] = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty,
-            ["tid"] = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty,
+            ["mid"] = routerData.ConnectorConfig.StoreId ?? string.Empty,
+            ["tid"] = routerData.ConnectorConfig.TerminalId ?? string.Empty,
             ["orderId"] = routerData.Request.ProviderTransactionId,
             ["amount"] = routerData.Request.Amount.ToString("F2"),
             ["currency"] = routerData.Request.Currency,
@@ -104,7 +117,19 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         };
 
         var content = new FormUrlEncodedContent(formData);
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.FlowId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         // Parse response (Akbank returns key-value pairs or JSON)
@@ -151,6 +176,24 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         var pattern = $"\"{key}\":\"([^\"]+)\"";
         var match = System.Text.RegularExpressions.Regex.Match(content, pattern);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private string GetEndpointUrl(string? extraCredentials)
+    {
+        if (string.IsNullOrWhiteSpace(extraCredentials)) 
+            return "https://www.posnet.ykb.com/PosnetWebService/XML";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(extraCredentials);
+            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
+            {
+                return urlProp.GetString() ?? "https://www.posnet.ykb.com/PosnetWebService/XML";
+            }
+        }
+        catch { }
+        
+        return "https://www.posnet.ykb.com/PosnetWebService/XML";
     }
 
     private string MapAkbankErrorCode(string respCode) => respCode switch

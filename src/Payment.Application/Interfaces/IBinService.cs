@@ -15,5 +15,4 @@ public class BinDto
     public string CardBrand { get; set; } = default!;
     public string CardType { get; set; } = default!;
     public bool IsCommercial { get; set; }
-    public bool IsTurkish { get; set; }
 }

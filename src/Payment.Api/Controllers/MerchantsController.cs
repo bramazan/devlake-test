@@ -7,7 +7,6 @@ using Payment.Application.Features.Merchants.Commands.DeleteMerchant;
 using Payment.Application.Features.Merchants.Commands.UpdateMerchant;
 using Payment.Application.Features.Merchants.Queries.GetMerchantById;
 using Payment.Application.Features.Merchants.Queries.GetMerchants;
-using Payment.Application.Features.Merchants.Queries.GetMerchants;
 using Payment.Application.Features.Merchants.Commands.UpdateSplitRules;
 using Payment.Contract.V1.Merchants;
 

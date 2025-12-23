@@ -3,9 +3,7 @@ using Payment.Infrastructure;
 using Payment.Infrastructure.Persistence;
 using Payment.Infrastructure.Saga;
 using Payment.Infrastructure.Services.Reconciliation;
-using Payment.Infrastructure.Services.Settlement;
 using Payment.Workflow.Consumers.Ledger;
-using Payment.Workflow.Consumers.Fault;
 using Payment.Workflow.Workers;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -17,13 +15,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<ReconciliationOptions>(
     builder.Configuration.GetSection(ReconciliationOptions.SectionName));
 
-// Settlement Options (needed for worker)
-builder.Services.Configure<SettlementOptions>(
-    builder.Configuration.GetSection(SettlementOptions.SectionName));
-
 // Background Workers
 builder.Services.AddHostedService<ReconciliationWorker>();
-builder.Services.AddHostedService<SettlementWorker>();
 builder.Services.AddHostedService<SlaMonitorWorker>();
 
 // MassTransit
@@ -33,10 +26,6 @@ builder.Services.AddMassTransit(x =>
 
     x.AddConsumer<PaymentCompletedLedgerConsumer>();
     x.AddConsumer<PaymentRefundedLedgerConsumer>();
-
-    // Fault Consumers
-    x.AddConsumer<GenericFaultConsumer<Payment.Domain.Events.PaymentCompletedEvent>>();
-    x.AddConsumer<GenericFaultConsumer<Payment.Domain.Events.PaymentRefundedEvent>>();
 
     x.AddSagaStateMachine<PaymentSaga, PaymentSagaState>()
      .EntityFrameworkRepository(r =>
@@ -65,4 +54,3 @@ builder.Services.AddMassTransit(x =>
 
 var host = builder.Build();
 host.Run();
-

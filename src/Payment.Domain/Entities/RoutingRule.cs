@@ -2,38 +2,71 @@ using Payment.Domain.Common;
 
 namespace Payment.Domain.Entities;
 
-public class RoutingRule : BaseEntity
+/// <summary>
+/// Smart routing rules for transaction routing.
+/// </summary>
+public class RoutingRule
 {
-    public string Name { get; private set; }
-    public string? MerchantId { get; private set; } // Null for Global
-    public string BinNumber { get; private set; }
-    public string TargetConnectorCode { get; private set; }
-    public int Priority { get; private set; }
-    public decimal? MinAmount { get; private set; }
-    public decimal? MaxAmount { get; private set; }
-    public string Currency { get; private set; } = "TRY";
-    public bool IsActive { get; private set; }
+    public int Id { get; private set; }  // serial PK
+    
+    public string Name { get; private set; } = string.Empty;
+    public short Priority { get; private set; }  // Lower number = higher priority
+    
+    public Guid TargetConnectorConfigId { get; private set; }
+    public Guid? FallbackConnectorConfigId { get; private set; }
+    
+    // Rule conditions (BIN, amount range, currency, etc.) as JSONB
+    public string Conditions { get; private set; } = "{}";
+    
+    public bool IsActive { get; private set; } = true;
+    public DateTime CreatedAt { get; private set; }
+    public DateTime? UpdatedAt { get; private set; }
+    
+    // Navigation
+    public ConnectorConfiguration TargetConnectorConfig { get; private set; } = null!;
+    public ConnectorConfiguration? FallbackConnectorConfig { get; private set; }
 
-    protected RoutingRule() { }
+    protected RoutingRule() { } // For EF Core
 
-    public static RoutingRule Create(string name, string binNumber, string targetConnectorCode, int priority, string currency = "TRY", string? merchantId = null, decimal? minAmount = null, decimal? maxAmount = null)
+    public static RoutingRule Create(
+        string name, 
+        short priority,
+        Guid targetConnectorConfigId, 
+        string conditions,
+        Guid? fallbackConnectorConfigId = null)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Name cannot be empty");
-        if (string.IsNullOrWhiteSpace(binNumber)) throw new ArgumentException("BinNumber cannot be empty");
-        if (string.IsNullOrWhiteSpace(targetConnectorCode)) throw new ArgumentException("Connector Code cannot be empty");
+        if (string.IsNullOrWhiteSpace(name)) 
+            throw new ArgumentException("Name cannot be empty");
+        if (string.IsNullOrWhiteSpace(conditions)) 
+            conditions = "{}";
 
         return new RoutingRule
         {
             Name = name,
-            BinNumber = binNumber,
-            TargetConnectorCode = targetConnectorCode,
             Priority = priority,
-            Currency = currency,
-            MerchantId = merchantId,
-            MinAmount = minAmount,
-            MaxAmount = maxAmount,
-            IsActive = true
+            TargetConnectorConfigId = targetConnectorConfigId,
+            FallbackConnectorConfigId = fallbackConnectorConfigId,
+            Conditions = conditions,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
+    }
+    
+    public void Update(
+        string name,
+        short priority,
+        Guid targetConnectorConfigId,
+        Guid? fallbackConnectorConfigId,
+        string conditions,
+        bool isActive)
+    {
+        Name = name;
+        Priority = priority;
+        TargetConnectorConfigId = targetConnectorConfigId;
+        FallbackConnectorConfigId = fallbackConnectorConfigId;
+        Conditions = conditions;
+        IsActive = isActive;
+        UpdatedAt = DateTime.UtcNow;
     }
 
     public void Deactivate()
@@ -41,4 +74,12 @@ public class RoutingRule : BaseEntity
         IsActive = false;
         UpdatedAt = DateTime.UtcNow;
     }
+    
+    public void Activate()
+    {
+        IsActive = true;
+        UpdatedAt = DateTime.UtcNow;
+    }
 }
+
+

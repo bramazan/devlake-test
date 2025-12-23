@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
 using Payment.Domain.Enums;
@@ -50,7 +51,19 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var isBankResponse = DeserializeFromXml<IsBankResponse>(responseContent);
@@ -93,14 +106,14 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         CancellationToken ct = default)
     {
         // IsBank uses Nestpay protocol - PostAuth
-        var storeKey = routerData.ConnectorConfig.StoreKey?.Expose() ?? string.Empty;
-        var password = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty;
-        var clientId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
+        var username = routerData.ConnectorConfig.Username ?? string.Empty;
+        var password = routerData.ConnectorConfig.Password ?? string.Empty;
+        var terminalId = routerData.ConnectorConfig.TerminalId ?? string.Empty;
         var xmlRequest = $@"
             <CC5Request>
-              <Name>{storeKey}</Name>
+              <Name>{username}</Name>
               <Password>{password}</Password>
-              <ClientId>{clientId}</ClientId>
+              <ClientId>{terminalId}</ClientId>
               <OrderId>{routerData.Request.ProviderTransactionId}</OrderId>
               <Type>PostAuth</Type>
               <Total>{routerData.Request.Amount:F2}</Total>
@@ -108,7 +121,19 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
             </CC5Request>";
 
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.FlowId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct); // _httpClient.PostAsync(endpointUrl, content, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var captureResponse = ParseIsBankCaptureResponse(responseContent, routerData.Request.Amount);
@@ -167,6 +192,24 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         var pattern = $"<{tagName}>([^<]+)</{tagName}>";
         var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private string GetEndpointUrl(string? extraCredentials)
+    {
+        if (string.IsNullOrWhiteSpace(extraCredentials)) 
+            return "https://trkvpos.isbank.com.tr/fim/api";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(extraCredentials);
+            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
+            {
+                return urlProp.GetString() ?? "https://trkvpos.isbank.com.tr/fim/api";
+            }
+        }
+        catch { }
+        
+        return "https://trkvpos.isbank.com.tr/fim/api";
     }
 
     private string SerializeToXml<T>(T obj)

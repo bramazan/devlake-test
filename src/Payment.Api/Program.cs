@@ -21,6 +21,9 @@ try
 {
     Log.Information("Starting Payment API...");
 
+    // Register CodePagesEncodingProvider for ISO-8859-9 support
+    System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
     var builder = WebApplication.CreateBuilder(args);
 
     // Configure Serilog with structured logging
@@ -163,6 +166,22 @@ try
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInstallmentsQuery).Assembly));
 
     var app = builder.Build();
+
+    // Data Seeding
+    using (var scope = app.Services.CreateScope())
+    {
+        try 
+        {
+            var services = scope.ServiceProvider;
+            var context = services.GetRequiredService<Payment.Infrastructure.Persistence.ApplicationDbContext>();
+            await Payment.Infrastructure.Persistence.DbSeeder.SeedAsync(context);
+            Log.Information("Database seeding completed successfully.");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred while seeding the database.");
+        }
+    }
 
     // Use Correlation ID middleware - must be early in the pipeline
     app.UseCorrelationId();

@@ -10,22 +10,15 @@ public class CaptureConfiguration : IEntityTypeConfiguration<Capture>
 {
     public void Configure(EntityTypeBuilder<Capture> builder)
     {
-        // Table name (will be snake_case via NamingConventions)
         builder.ToTable("captures");
 
-        // Primary key
         builder.HasKey(c => c.Id);
 
-        // Properties
         builder.Property(c => c.TransactionId)
             .IsRequired();
 
         builder.Property(c => c.Amount)
             .HasColumnType("DECIMAL(19,4)")
-            .IsRequired();
-
-        builder.Property(c => c.Currency)
-            .HasMaxLength(3)
             .IsRequired();
 
         builder.Property(c => c.Status)
@@ -34,16 +27,7 @@ public class CaptureConfiguration : IEntityTypeConfiguration<Capture>
             .IsRequired();
 
         builder.Property(c => c.ProviderCaptureId)
-            .HasMaxLength(255);
-
-        builder.Property(c => c.Reason)
-            .HasMaxLength(500);
-
-        builder.Property(c => c.ErrorCode)
-            .HasMaxLength(50);
-
-        builder.Property(c => c.ErrorMessage)
-            .HasColumnType("TEXT");
+            .HasMaxLength(100);
 
         builder.Property(c => c.CompletedAt);
 
@@ -51,8 +35,7 @@ public class CaptureConfiguration : IEntityTypeConfiguration<Capture>
         builder.Property(c => c.CreatedAt)
             .IsRequired();
 
-        builder.Property(c => c.UpdatedAt)
-            .IsRequired();
+        builder.Property(c => c.UpdatedAt);
 
         // Foreign key relationship
         builder.HasOne(c => c.Transaction)
@@ -61,16 +44,8 @@ public class CaptureConfiguration : IEntityTypeConfiguration<Capture>
             .OnDelete(DeleteBehavior.Cascade);
 
         // Indexes
-        builder.HasIndex(c => c.TransactionId)
-            .HasDatabaseName("idx_captures_transaction_id");
-
-        builder.HasIndex(c => c.Status)
-            .HasDatabaseName("idx_captures_status");
-
-        builder.HasIndex(c => c.CreatedAt)
-            .HasDatabaseName("idx_captures_created_at");
-
-        builder.HasIndex(c => new { c.TransactionId, c.Status })
-            .HasDatabaseName("idx_captures_transaction_status");
+        builder.HasIndex(c => c.TransactionId);
+        builder.HasIndex(c => c.Status);
+        builder.HasIndex(c => c.CreatedAt);
     }
 }

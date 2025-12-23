@@ -3,28 +3,30 @@ using Payment.Domain.Enums;
 
 namespace Payment.Domain.Entities;
 
+/// <summary>
+/// Refund operations. Supports partial refunds.
+/// </summary>
 public class Refund : BaseEntity
 {
     public Guid TransactionId { get; private set; }
+    
     public decimal Amount { get; private set; }
-    public string Currency { get; private set; } = "TRY";
+    public string? Reason { get; private set; }
     public SubOperationStatus Status { get; private set; }
     public string? ProviderRefundId { get; private set; }
-    public string? Reason { get; private set; }
+    
     public string? ErrorCode { get; private set; }
     public string? ErrorMessage { get; private set; }
-    public DateTime? CompletedAt { get; private set; }
     
     // Navigation
     public Transaction Transaction { get; private set; } = null!;
     
     private Refund() { } // EF Core
     
-    public Refund(Guid transactionId, decimal amount, string currency, string? reason)
+    public Refund(Guid transactionId, decimal amount, string? reason = null)
     {
         TransactionId = transactionId;
         Amount = amount;
-        Currency = currency;
         Reason = reason;
         Status = SubOperationStatus.Pending;
     }
@@ -36,7 +38,7 @@ public class Refund : BaseEntity
         
         Status = SubOperationStatus.Success;
         ProviderRefundId = providerRefundId;
-        CompletedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
     }
     
     public void MarkAsFailed(string errorCode, string errorMessage)
@@ -47,5 +49,6 @@ public class Refund : BaseEntity
         Status = SubOperationStatus.Failed;
         ErrorCode = errorCode;
         ErrorMessage = errorMessage;
+        UpdatedAt = DateTime.UtcNow;
     }
 }

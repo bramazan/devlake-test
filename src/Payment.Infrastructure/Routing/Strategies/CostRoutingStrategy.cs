@@ -23,9 +23,10 @@ public class CostRoutingStrategy : IRoutingStrategy
 
     public async Task<Result<IEnumerable<string>>> ExecuteAsync(string binNumber, decimal amount, string currency, string? merchantId, CancellationToken cancellationToken)
     {
-        var rates = await _dbContext.CommissionRates
-            .Where(r => r.Installment == 1 && r.Currency == currency && r.IsActive)
-            .OrderBy(r => r.Rate)
+        var rates = await _dbContext.BankCommissionRates
+            .Include(r => r.Bank)
+            .Where(r => r.InstallmentCount == 1) // Currency removed from entity per DBML
+            .OrderBy(r => r.CommissionRate)
             .ThenBy(r => r.FixedFee)
             .ToListAsync(cancellationToken);
 
@@ -34,7 +35,7 @@ public class CostRoutingStrategy : IRoutingStrategy
             return Result<IEnumerable<string>>.Failure("No commission rates found", "Routing.NoRates", "Configuration");
         }
 
-        var bankCodes = rates.Select(r => r.BankCode).Distinct().ToList();
+        var bankCodes = rates.Select(r => r.Bank.Code).Distinct().ToList();
         return Result<IEnumerable<string>>.Success(bankCodes);
     }
 }

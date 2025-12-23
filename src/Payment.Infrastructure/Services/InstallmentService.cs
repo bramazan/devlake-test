@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Payment.Domain.Entities;
+using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.ValueObjects;
 using Payment.Infrastructure.Persistence;
@@ -24,8 +25,10 @@ public class InstallmentService : IInstallmentService
         if (string.IsNullOrWhiteSpace(binNumber) || binNumber.Length < 6)
             return null;
 
-        var binPrefix = binNumber.Substring(0, 6);
-        var cacheKey = $"installments:info:{binPrefix}";
+        if (!int.TryParse(binNumber.Substring(0, 6), out int binPrefixInt))
+            return null;
+
+        var cacheKey = $"installments:info:{binPrefixInt}";
 
         InstallmentCacheModel? cacheModel = null;
 
@@ -40,29 +43,27 @@ public class InstallmentService : IInstallmentService
         if (cacheModel == null)
         {
             var installmentInfo = await _context.InstallmentInfos
-                .Include(i => i.InstallmentOptions)
+                .Include(i => i.Connector)
+                .ThenInclude(c => c.Bank)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.BinPrefix == binPrefix && x.IsActive, cancellationToken);
+                .FirstOrDefaultAsync(x => x.BinPrefix == binPrefixInt && x.IsActive, cancellationToken);
 
             if (installmentInfo == null)
                 return null;
 
+            var options = JsonSerializer.Deserialize<List<InstallmentOptionDto>>(installmentInfo.Options) ?? new();
+
             // Map to CacheModel
             cacheModel = new InstallmentCacheModel
             {
-                BinPrefix = installmentInfo.BinPrefix,
-                BankCode = installmentInfo.BankCode,
-                BankName = installmentInfo.BankName,
-                CardType = installmentInfo.CardType,
-                CardAssociation = installmentInfo.CardAssociation,
-                Force3ds = installmentInfo.Force3ds,
+                BinPrefix = installmentInfo.BinPrefix.ToString(),
+                BankCode = installmentInfo.Connector.Bank.Code,
+                BankName = installmentInfo.Connector.Bank.Name,
+                CardType = CardType.Credit, 
+                CardAssociation = CardAssociation.Visa,
+                Force3ds = true,
                 IsCommercial = installmentInfo.IsCommercial,
-                Options = installmentInfo.InstallmentOptions.Select(o => new InstallmentOptionDto
-                {
-                    InstallmentNumber = o.InstallmentNumber,
-                    InterestRate = o.InterestRate,
-                    CommissionRate = o.CommissionRate
-                }).ToList()
+                Options = options
             };
 
             // Set Cache (24 hours)

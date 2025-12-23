@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
 using Payment.Domain.Enums;
@@ -50,7 +51,19 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var vakifbankResponse = DeserializeFromXml<VakifbankResponse>(responseContent);
@@ -93,8 +106,8 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         CancellationToken ct = default)
     {
         // Vakifbank GET 7/24 PostAuth request
-        var merchantId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
-        var terminalId = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty;
+        var merchantId = routerData.ConnectorConfig.StoreId ?? string.Empty;
+        var terminalId = routerData.ConnectorConfig.TerminalId ?? string.Empty;
         var xmlRequest = $@"
             <VposRequest>
               <MbrId>{merchantId}</MbrId>
@@ -105,7 +118,19 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
             </VposRequest>";
 
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.FlowId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct); // _httpClient.PostAsync(endpointUrl, content, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var captureResponse = ParseVakifbankCaptureResponse(responseContent, routerData.Request.Amount);
@@ -155,6 +180,26 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         var pattern = $"<{tagName}>([^<]+)</{tagName}>";
         var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+
+
+    private string GetEndpointUrl(string? extraCredentials)
+    {
+        if (string.IsNullOrWhiteSpace(extraCredentials)) 
+            return "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(extraCredentials);
+            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
+            {
+                return urlProp.GetString() ?? "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx";
+            }
+        }
+        catch { }
+        
+        return "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx";
     }
 
     private string SerializeToXml<T>(T obj)

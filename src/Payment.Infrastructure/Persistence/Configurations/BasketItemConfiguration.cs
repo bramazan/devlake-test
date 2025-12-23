@@ -8,13 +8,38 @@ public class BasketItemConfiguration : IEntityTypeConfiguration<BasketItem>
 {
     public void Configure(EntityTypeBuilder<BasketItem> builder)
     {
-        
-        builder.HasKey(i => i.Id);
-        
-        builder.Property(i => i.ExternalId).HasMaxLength(255);
-        builder.Property(i => i.Name).HasMaxLength(255).IsRequired();
-        builder.Property(i => i.Price).HasPrecision(19, 4);  // DECIMAL(19,4)
-        
-        builder.HasIndex(i => i.TransactionId);
+        builder.ToTable("basket_items");
+
+        builder.HasKey(b => b.Id);
+
+        builder.Property(b => b.TransactionId)
+            .IsRequired();
+
+        builder.Property(b => b.Name)
+            .HasMaxLength(255)
+            .IsRequired();
+
+        builder.Property(b => b.Price)
+            .HasColumnType("DECIMAL(19,4)")
+            .IsRequired();
+
+        builder.Property(b => b.Quantity)
+            .HasColumnType("smallint")
+            .HasDefaultValue(1);
+
+        // BaseEntity properties
+        builder.Property(b => b.CreatedAt)
+            .IsRequired();
+
+        builder.Property(b => b.UpdatedAt);
+
+        // Relationships
+        builder.HasOne(b => b.Transaction)
+            .WithMany(t => t.BasketItems)
+            .HasForeignKey(b => b.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Indexes
+        builder.HasIndex(b => b.TransactionId);
     }
 }

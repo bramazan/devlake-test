@@ -18,13 +18,13 @@ public class DeleteBinCommandHandler : IRequestHandler<DeleteBinCommand, Result<
 
     public async Task<Result<Unit>> Handle(DeleteBinCommand request, CancellationToken cancellationToken)
     {
-        var bin = await _context.Bins.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
+        var bin = await _context.BinCodes.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bin == null)
         {
              return Result<Unit>.Failure("Bin not found.", "Bin.NotFound", "NotFound");
         }
 
-        _context.Bins.Remove(bin);
+        _context.BinCodes.Remove(bin);
         await _context.SaveChangesAsync(cancellationToken);
 
         return Result<Unit>.Success(Unit.Value);

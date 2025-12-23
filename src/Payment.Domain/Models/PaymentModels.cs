@@ -12,6 +12,10 @@ public class PaymentRequest
     public BuyerInfo? Buyer { get; set; }
     public OrderInfo? Order { get; set; }
     public AddressInfo? BillingAddress { get; set; }
+    public AddressInfo? ShippingAddress { get; set; }
+    public string? ExternalId { get; set; }
+    public string? BasketId { get; set; }
+    public string? Description { get; set; }
     public Dictionary<string, string> Metadata { get; set; } = new();
 }
 
@@ -52,6 +56,7 @@ public class OrderInfo
 
 public class OrderItem
 {
+    public string? Id { get; set; }
     public string? Name { get; set; }
     public int Quantity { get; set; }
     public Money? Price { get; set; }
@@ -63,6 +68,7 @@ public class AddressInfo
     public string? City { get; set; }
     public string? Country { get; set; }
     public string? Address { get; set; }
+    public string? PostalCode { get; set; }
 }
 
 public class RefundRequest

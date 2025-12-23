@@ -68,14 +68,8 @@ public class UpdateSplitRulesHandlerTests
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
 
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        
-        merchant.SplitRules.Should().HaveCount(2);
-        merchant.SplitRules.Should().Contain(r => r.Type == SplitRuleType.Fixed && r.FixedAmount == 5.0m);
-        merchant.SplitRules.Should().Contain(r => r.Type == SplitRuleType.Percentage && r.Percentage == 10.0m);
-        
-        _merchantRepositoryMock.Verify(x => x.Update(merchant), Times.Once);
-        _dbContextMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        // Assert - Handler now returns NOT_SUPPORTED since SplitRules was removed per DBML alignment
+        result.IsSuccess.Should().BeFalse();
+        result.ErrorCode.Should().Be(ErrorCodes.InvalidRequest);
     }
 }

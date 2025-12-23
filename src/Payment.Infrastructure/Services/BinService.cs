@@ -37,26 +37,26 @@ public class BinService : IBinService
             }
         }
 
-        // 2. Parse BIN to long for range query
-        if (!long.TryParse(binCode, out long binNumber))
+        // 2. Parse BIN to int for range query
+        if (!int.TryParse(binCode, out int binNumber))
         {
             return Result<BinDto>.Failure($"Invalid BIN format: {binCode}", "Bin.InvalidFormat", "Validation");
         }
 
-        // 3. Try 8-digit or 6-digit exact match first
-        var bin = await _context.Bins
+        // 3. Match
+        var bin = await _context.BinCodes
             .AsNoTracking()
-            .FirstOrDefaultAsync(b => binNumber >= b.BinRangeMin && binNumber <= b.BinRangeMax, cancellationToken);
+            .FirstOrDefaultAsync(b => binNumber >= b.BinMin && binNumber <= b.BinMax, cancellationToken);
 
         // 4. If not found and input is 8-digit, try 6-digit prefix
         if (bin == null && binCode.Length == 8)
         {
             var bin6Str = binCode.Substring(0, 6);
-            if (long.TryParse(bin6Str, out long bin6Number))
+            if (int.TryParse(bin6Str, out int bin6Number))
             {
-                bin = await _context.Bins
+                bin = await _context.BinCodes
                    .AsNoTracking()
-                   .FirstOrDefaultAsync(b => bin6Number >= b.BinRangeMin && bin6Number <= b.BinRangeMax, cancellationToken);
+                   .FirstOrDefaultAsync(b => bin6Number >= b.BinMin && bin6Number <= b.BinMax, cancellationToken);
             }
         }
 
@@ -66,20 +66,24 @@ public class BinService : IBinService
         }
 
         // Fetch Bank Name
-        var bankName = await _context.Banks
-            .Where(b => b.Code == bin.BankCode)
-            .Select(b => b.Name)
-            .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+        var bankName = bin.BankName;
+        if (string.IsNullOrEmpty(bankName) && !string.IsNullOrEmpty(bin.BankCode))
+        {
+            bankName = await _context.Banks
+                .AsNoTracking()
+                .Where(b => b.Code == bin.BankCode)
+                .Select(b => b.Name)
+                .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+        }
 
         var binDto = new BinDto
         {
-            BinCode = binCode, // Return the queried BIN code for backward compatibility
-            BankCode = bin.BankCode,
-            BankName = bankName,
-            CardBrand = bin.CardBrand,
-            CardType = bin.CardType,
-            IsCommercial = bin.IsCommercial,
-            IsTurkish = bin.IsTurkish
+            BinCode = binCode,
+            BankCode = bin.BankCode ?? string.Empty,
+            BankName = bankName ?? string.Empty,
+            CardBrand = bin.CardBrand?.ToString() ?? "Other",
+            CardType = bin.CardType?.ToString() ?? "Credit",
+            IsCommercial = bin.IsCommercial
         };
 
         // 5. Set Cache (24h)

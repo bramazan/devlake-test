@@ -16,8 +16,8 @@ public class AnadolubankTransformer : IConnectorTransformer<AnadolubankRequest, 
             Version = "1.0",
             Auth = new AnadolubankAuth
             {
-                ClientId = config.ClientId?.Value,
-                Password = config.ClientSecret?.Value,
+                ClientId = config.TerminalId,
+                Password = config.Password,
                 Mode = "PROD"
             },
             Order = new AnadolubankOrder

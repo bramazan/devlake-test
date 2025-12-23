@@ -22,6 +22,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     public PaymentType PaymentType { get; internal set; }
     public int InstallmentCount { get; internal set; } = 1;  // 1 = single payment (peşin)
     public bool Is3DSecure { get; internal set; } = false;
+    public bool IsActive { get; internal set; } = true;
     
     // Transaction state
     public TransactionStatus Status { get; internal set; }
@@ -30,39 +31,21 @@ public class Transaction : BaseEntity, IAggregateRoot
     // Denormalized for reporting (populated on insert, avoids JOINs)
     public string? BankCode { get; internal set; }  // HALKBANK, GARANTI, AKBANK, etc.
     public string MaskedCardNumber { get; internal set; } = string.Empty;
-    public string CardBrand { get; internal set; } = string.Empty;
+    public CardBrand CardBrand { get; internal set; }  // Changed to enum per DBML
     public string CardHolderName { get; internal set; } = string.Empty;
     
-    // Refund Fields (calculated at runtime: IsPartiallyRefunded = TotalRefundedAmount > 0 && TotalRefundedAmount < Amount)
-    public decimal TotalRefundedAmount { get; private set; } = 0;  // DECIMAL(19,4)
-    
-    // Capture Fields (Pre-Auth)
-    public decimal TotalCapturedAmount { get; private set; } = 0;  // DECIMAL(19,4)
-    public DateTime? AuthorizedAt { get; private set; }
-    public DateTime? PreAuthExpiresAt { get; private set; }
+    // Computed properties (not persisted to DB, calculated from child entities)
+    public decimal TotalRefundedAmount => Refunds?.Where(r => r.Status == SubOperationStatus.Success).Sum(r => r.Amount) ?? 0;
+    public decimal TotalCapturedAmount => Captures?.Where(c => c.Status == SubOperationStatus.Success).Sum(c => c.Amount) ?? 0;
     
     // Completion timestamp
     public DateTime? CompletedAt { get; private set; }
-    
-    // DCC (Dynamic Currency Conversion) Fields
-    public bool DccAccepted { get; private set; } = false;
-    public string? CardholderCurrency { get; private set; }
-    public decimal? CardholderAmount { get; private set; }
-    public decimal? DccExchangeRate { get; private set; }
-    public decimal? DccSpreadRate { get; private set; }
-    public decimal? DccMarkupAmount { get; private set; }
-    
-    // Ledger Fields
-    public string? LedgerTransactionId { get; private set; }
-    
-    // Audit Fields (NO deleted_at for transactions - regulatory compliance)
-    public Guid? CreatedBy { get; private set; }
-    public Guid? UpdatedBy { get; private set; }
     
     // Navigation Properties
     public Merchant Merchant { get; internal set; } = null!;
     public ConnectorConfiguration ConnectorConfig { get; internal set; } = null!;
     public Buyer? Buyer { get; internal set; }
+    public Card? Card { get; internal set; }
     public TransactionDetails? Details { get; internal set; }  // 1:1 for extended data
     public ICollection<BasketItem> BasketItems { get; internal set; } = new List<BasketItem>();
     public ICollection<Refund> Refunds { get; internal set; } = new List<Refund>();
@@ -85,9 +68,8 @@ public class Transaction : BaseEntity, IAggregateRoot
         string? bankCode = null,
         Guid? cardId = null,
         string maskedCardNumber = "",
-        string cardBrand = "",
-        string cardHolderName = "",
-        Guid? createdBy = null)
+        CardBrand cardBrand = default,
+        string cardHolderName = "")
     {
         MerchantId = merchantId;
         ConnectorConfigId = connectorConfigId;
@@ -106,7 +88,6 @@ public class Transaction : BaseEntity, IAggregateRoot
         CardBrand = cardBrand;
         CardHolderName = cardHolderName;
         Status = TransactionStatus.Created;
-        CreatedBy = createdBy;
     }
     
     // Domain Methods
@@ -121,32 +102,28 @@ public class Transaction : BaseEntity, IAggregateRoot
         BasketItems.Add(item);
     }
     
-    public void MarkAsProcessing(Guid? updatedBy = null)
+    public void MarkAsProcessing()
     {
         Status = TransactionStatus.Processing;
-        UpdatedBy = updatedBy;
     }
     
-    public void MarkAsAuthorized(Guid? updatedBy = null)
+    public void MarkAsAuthorized()
     {
         Status = TransactionStatus.Authorized;
-        UpdatedBy = updatedBy;
     }
     
-    public void MarkAsCompleted(Guid? updatedBy = null)
+    public void MarkAsCompleted()
     {
         Status = TransactionStatus.Completed;
         CompletedAt = DateTime.UtcNow;
-        UpdatedBy = updatedBy;
 
         AddDomainEvent(new Events.PaymentCompletedEvent(Id, MerchantId, Amount, Currency));
     }
     
-    public void MarkAsFailed(string errorCode, string errorMessage, Guid? updatedBy = null)
+    public void MarkAsFailed(string errorCode, string errorMessage)
     {
         Status = TransactionStatus.Failed;
         // Error details are now stored in TransactionDetails entity
-        UpdatedBy = updatedBy;
 
         AddDomainEvent(new Events.PaymentFailedEvent(Id, MerchantId, errorCode, errorMessage));
     }
@@ -155,7 +132,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// Marks transaction as canceled/voided. Can only cancel Authorized or Completed transactions within 24 hours.
     /// Note: Void details (reason, timestamp) should be tracked in TransactionDetails.
     /// </summary>
-    public void MarkAsCanceled(string? reason = null, Guid? updatedBy = null)
+    public void MarkAsCanceled(string? reason = null)
     {
         if (Status != TransactionStatus.Authorized && Status != TransactionStatus.Completed && Status != TransactionStatus.Processing)
             throw new InvalidOperationException($"Cannot cancel transaction in status {Status}. Only Authorized, Processing, or Completed transactions can be canceled.");
@@ -165,7 +142,6 @@ public class Transaction : BaseEntity, IAggregateRoot
             throw new InvalidOperationException("Cannot cancel transaction after EOD (24 hours). Use refund instead.");
         
         Status = TransactionStatus.Canceled;
-        UpdatedBy = updatedBy;
         
         AddDomainEvent(new Events.PaymentVoidedEvent(Id, MerchantId, Amount, Currency, reason));
     }
@@ -174,14 +150,16 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// Initiates 3D Secure flow. Status set to Processing.
     /// 3D Secure details are now tracked entirely in TransactionDetails entity.
     /// </summary>
-    public void InitThreeDS(Guid? updatedBy = null)
+    public void InitThreeDS(string sessionId)
     {
         if (Status != TransactionStatus.Created && Status != TransactionStatus.Processing)
             throw new InvalidOperationException($"Cannot init 3DS from status {Status}");
         
         Is3DSecure = true;
         Status = TransactionStatus.Processing;
-        UpdatedBy = updatedBy;
+
+        EnsureDetailsExists();
+        Details!.InitThreeDS(SecureType.ThreeDSv2);
     }
     
     // Refund Domain Methods
@@ -208,7 +186,7 @@ public class Transaction : BaseEntity, IAggregateRoot
             throw new InvalidOperationException(
                 $"Refund currency {currency} must match transaction currency {Currency}");
         
-        var refund = new Refund(Id, amount, currency, reason);
+        var refund = new Refund(Id, amount, reason);
         Refunds.Add(refund);
         
         return refund;
@@ -227,7 +205,8 @@ public class Transaction : BaseEntity, IAggregateRoot
             throw new InvalidOperationException($"Refund {refundId} not found");
         
         refund.MarkAsCompleted(providerRefundId);
-        TotalRefundedAmount += refundedAmount;
+        
+        // Total refunded amount is now calculated by computed property
         
         // Always set to Refunded - partial refund is determined by comparing TotalRefundedAmount vs Amount
         Status = TransactionStatus.Refunded;
@@ -269,18 +248,10 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// <returns>Created Capture entity</returns>
     public Capture AddCapture(decimal amount, string currency, string? reason)
     {
-        // Validation: Can only capture authorized transactions (partial capture is determined at runtime)
         if (Status != TransactionStatus.Authorized)
         {
             throw new InvalidOperationException(
                 $"Cannot capture transaction in status {Status}");
-        }
-
-        // Validation: Check pre-auth expiration
-        if (PreAuthExpiresAt.HasValue && DateTime.UtcNow > PreAuthExpiresAt.Value)
-        {
-            throw new InvalidOperationException(
-                "Pre-authorization has expired");
         }
 
         // Validation: Check remaining amount
@@ -299,7 +270,7 @@ public class Transaction : BaseEntity, IAggregateRoot
         }
 
         // Create new capture entity
-        var capture = new Capture(Id, amount, currency, reason);
+        var capture = new Capture(Id, amount);
         Captures.Add(capture);
 
         return capture;
@@ -326,9 +297,7 @@ public class Transaction : BaseEntity, IAggregateRoot
         // Update capture status
         capture.MarkAsCompleted(providerCaptureId);
 
-        // Update transaction amounts
-        TotalCapturedAmount += capturedAmount;
-
+        // Total captured amount is now calculated by computed property
         // Update transaction status (partial capture is determined by comparing TotalCapturedAmount vs Amount)
         if (TotalCapturedAmount >= Amount)
         {
@@ -344,7 +313,7 @@ public class Transaction : BaseEntity, IAggregateRoot
             Amount: capturedAmount,
             Currency: Currency,
             IsFullCapture: TotalCapturedAmount >= Amount,
-            Reason: capture.Reason,
+            Reason: null, // Capture no longer stores reason
             OccurredOn: DateTime.UtcNow));
     }
 
@@ -363,49 +332,12 @@ public class Transaction : BaseEntity, IAggregateRoot
                 $"Capture {captureId} not found");
         }
 
-        capture.MarkAsFailed(errorCode, errorMessage);
+        capture.MarkAsFailed();
         
         // Transaction status remains Authorized or PartiallyCaptured
         // (we don't change status on failed capture)
     }
 
-    /// <summary>
-    /// Sets pre-auth expiration for authorized transactions.
-    /// </summary>
-    /// <param name="expirationDays">Number of days until pre-auth expires</param>
-    public void SetPreAuthExpiration(int expirationDays)
-    {
-        if (OperationType != OperationType.PreAuth)
-        {
-            throw new InvalidOperationException(
-                "Can only set expiration for pre-auth transactions");
-        }
-
-        AuthorizedAt = DateTime.UtcNow;
-        PreAuthExpiresAt = DateTime.UtcNow.AddDays(expirationDays);
-    }
-
-    /// <summary>
-    /// Sets DCC (Dynamic Currency Conversion) data when cardholder accepts the offer.
-    /// </summary>
-    /// <param name="offer">The DCC offer that was accepted</param>
-    public void SetDccData(ValueObjects.DccOffer offer)
-    {
-        if (offer == null)
-            throw new ArgumentNullException(nameof(offer));
-        
-        if (offer.MerchantCurrency != Currency)
-            throw new InvalidOperationException(
-                "DCC offer merchant currency must match transaction currency");
-        
-        DccAccepted = true;
-        CardholderCurrency = offer.CardholderCurrency;
-        CardholderAmount = offer.CardholderAmount;
-        DccExchangeRate = offer.ExchangeRate;
-        DccSpreadRate = offer.SpreadRate;
-        DccMarkupAmount = offer.MarkupAmount;
-    }
-    
     /// <summary>
     /// Sets the provider transaction ID. Creates TransactionDetails if needed.
     /// </summary>
@@ -428,14 +360,6 @@ public class Transaction : BaseEntity, IAggregateRoot
         {
             Details = TransactionDetails.Create(Id);
         }
-    }
-
-    /// <summary>
-    /// Sets the reference ID from the ledger system (Formance).
-    /// </summary>
-    public void SetLedgerTransactionId(string ledgerTransactionId)
-    {
-        LedgerTransactionId = ledgerTransactionId;
     }
 }
 

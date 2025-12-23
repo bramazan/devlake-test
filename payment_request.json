@@ -1,0 +1,61 @@
+{
+    "transactionId": "txn_011",
+    "merchantId": "1b832067-ac5a-4828-ab67-2a6c9353528c",
+    "amount": {
+        "amount": 2.12,
+        "currency": "TRY"
+    },
+    "installment": 1,
+    "card": {
+        "holderName": "Test User",
+        "number": "4507990000000010",
+        "expireMonth": "12",
+        "expireYear": "2030",
+        "cvv": "000"
+    },
+    "buyer": {
+        "id": "buyer_132",
+        "name": "Ahmet",
+        "surname": "Yılmaz",
+        "identityNumber": "11111111111",
+        "email": "ahmet.yilmaz@example.com",
+        "phone": "+905555555555",
+        "ipAddress": "127.0.0.1"
+    },
+    "order": {
+        "id": "ord_1011",
+        "description": "Test Order Halkbank",
+        "items": [
+            {
+                "id": "item_1",
+                "name": "Test Item",
+                "quantity": 1,
+                "price": {
+                    "amount": 2.12,
+                    "currency": "TRY"
+                }
+            }
+        ]
+    },
+    "billingAddress": {
+        "contactName": "Ahmet Yılmaz",
+        "city": "34",
+        "country": "TUR",
+        "address": "Atatürk Cad. No:1",
+        "postalCode": "34000"
+    },
+    "shippingAddress": {
+        "contactName": "Ahmet Yılmaz",
+        "city": "34",
+        "country": "TUR",
+        "address": "Atatürk Cad. No:1",
+        "postalCode": "34000"
+    },
+    "externalId": "ext_987654330",
+    "basketId": "bsk_509",
+    "description": "Payment for Halkbank Test",
+    "metadata": {
+        "source": "web",
+        "campaign": "test_halkbank"
+    }
+}

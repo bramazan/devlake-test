@@ -1,3 +1,4 @@
+using System.Net;
 using Payment.Domain.Common;
 using Payment.Domain.Enums;
 using System.Text.Json;
@@ -15,14 +16,11 @@ public class TransactionDetails : BaseEntity
     
     // 3D Secure Fields
     public SecureType? SecureType { get; private set; }
-    public string? MdStatus { get; private set; }
+    public string? MdStatus { get; private set; } // 0-9
     public string? Cavv { get; private set; }
     public string? Eci { get; private set; }
     public string? Xid { get; private set; }
     public string? ThreeDsServerTransId { get; private set; }
-    public string? ThreeDSessionId { get; private set; }
-    public DateTime? ThreeDInitiatedAt { get; private set; }
-    public DateTime? ThreeDCompletedAt { get; private set; }
     
     // Error Fields
     public string? ErrorCode { get; private set; }
@@ -34,7 +32,7 @@ public class TransactionDetails : BaseEntity
     public string? HostReference { get; private set; }
     
     // IP Address (matches PostgreSQL inet type)
-    public string? IpAddress { get; private set; }
+    public IPAddress? IpAddress { get; private set; }
     
     // Metadata (JSONB)
     public string? CustomData { get; private set; }
@@ -55,11 +53,9 @@ public class TransactionDetails : BaseEntity
     }
     
     // 3D Secure Methods
-    public void InitThreeDS(string sessionId, SecureType secureType)
+    public void InitThreeDS(SecureType secureType)
     {
-        ThreeDSessionId = sessionId;
         SecureType = secureType;
-        ThreeDInitiatedAt = DateTime.UtcNow;
     }
     
     public void SetThreeDSecureData(string? cavv, string? eci, string? xid, string? mdStatus, string? threeDsServerTransId = null)
@@ -69,8 +65,9 @@ public class TransactionDetails : BaseEntity
         Xid = xid;
         MdStatus = mdStatus;
         ThreeDsServerTransId = threeDsServerTransId;
-        ThreeDCompletedAt = DateTime.UtcNow;
     }
+    
+
     
     public void SetError(string errorCode, string errorMessage)
     {
@@ -87,7 +84,10 @@ public class TransactionDetails : BaseEntity
     
     public void SetIpAddress(string ipAddress)
     {
-        IpAddress = ipAddress;
+        if (IPAddress.TryParse(ipAddress, out var ip))
+        {
+            IpAddress = ip;
+        }
     }
     
     public void SetCustomData(object customData)

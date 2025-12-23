@@ -16,8 +16,8 @@ public class DenizBankTransformer : IConnectorTransformer<DenizBankRequest, Deni
             Version = "1.0",
             Auth = new DenizBankAuth
             {
-                ClientId = config.ClientId?.Value,
-                Password = config.ClientSecret?.Value,
+                ClientId = config.TerminalId,
+                Password = config.Password,
                 Mode = "PROD"
             },
             Order = new DenizBankOrder

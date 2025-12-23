@@ -49,10 +49,7 @@ public class HealthCheckTests
                         });
                     });
                     
-                    // Add mock IDlqService 
-                    var mockDlqService = new Mock<IDlqService>();
-                    services.Replace(ServiceDescriptor.Scoped(_ => mockDlqService.Object));
-                    
+
                     // Replace health checks with dummy checks that always succeed
                     services.AddHealthChecks()
                         .AddCheck("dummy", new HealthyCheck(), tags: new[] { "ready", "db", "redis" });

@@ -21,37 +21,10 @@ public class UpdateSplitRulesHandler : IRequestHandler<UpdateSplitRulesCommand, 
 
     public async Task<Result<bool>> Handle(UpdateSplitRulesCommand command, CancellationToken cancellationToken)
     {
-        var merchant = await _merchantRepository.GetByIdAsync(command.MerchantId, cancellationToken);
-        if (merchant == null)
-        {
-            return Result<bool>.Failure("Merchant not found", ErrorCodes.MerchantNotFound, ErrorCategories.NotFound);
-        }
-
-        // Clear existing (Simple replacement strategy)
-        merchant.ClearSplitRules();
-
-        foreach (var ruleDto in command.Request.Rules)
-        {
-            // Optional: Validation of ruleDto fields
-            try
-            {
-                var rule = new SplitRule(
-                    (SplitRuleType)ruleDto.Type, 
-                    ruleDto.FixedAmount, 
-                    ruleDto.Percentage, 
-                    ruleDto.ReceiverRole);
-                
-                merchant.AddSplitRule(rule);
-            }
-            catch (ArgumentException ex)
-            {
-                 return Result<bool>.Failure(ex.Message, ErrorCodes.InvalidRequest, ErrorCategories.Validation);
-            }
-        }
-
-        _merchantRepository.Update(merchant);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return Result<bool>.Success(true);
+        // SplitRules functionality removed per DBML alignment - this feature needs redesign
+        return Result<bool>.Failure(
+            "SplitRules feature is currently not supported", 
+            ErrorCodes.InvalidRequest, 
+            ErrorCategories.Validation);
     }
 }

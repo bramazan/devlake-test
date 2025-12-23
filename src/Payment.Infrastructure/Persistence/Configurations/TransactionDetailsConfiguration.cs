@@ -14,7 +14,7 @@ public class TransactionDetailsConfiguration : IEntityTypeConfiguration<Transact
         builder.HasKey(d => d.TransactionId);
         
         builder.Property(d => d.IpAddress)
-            .HasMaxLength(45); // IPv6 max length
+            .HasColumnType("inet"); // IPv4/IPv6
         
         // Provider response info
         builder.Property(d => d.ProviderTransactionId)
@@ -62,7 +62,7 @@ public class TransactionDetailsConfiguration : IEntityTypeConfiguration<Transact
         // 1:1 relationship with Transaction
         // TransactionId is both PK and FK
         builder.HasOne(d => d.Transaction)
-            .WithOne()
+            .WithOne(t => t.Details)
             .HasForeignKey<TransactionDetails>(d => d.TransactionId)
             .OnDelete(DeleteBehavior.Cascade);
         

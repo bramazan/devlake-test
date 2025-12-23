@@ -39,7 +39,7 @@ public class GetTransactionsQueryTests : IDisposable
     
     private ConnectorConfiguration CreateTestConfig()
     {
-        var config = new ConnectorConfiguration(Guid.NewGuid(), 1, "Test", "test", "http://test", null, null, null, null, null, true);
+        var config = new ConnectorConfiguration(Guid.NewGuid(), "Test", ConnectorMode.Test, "http://test");
         config.Id = Guid.NewGuid();
         return config;
     }
@@ -52,7 +52,7 @@ public class GetTransactionsQueryTests : IDisposable
             Merchant = merchant,
             ConnectorConfig = config,
             MaskedCardNumber = "411111XXXXXX1111",
-            CardBrand = "Visa",
+            CardBrand = CardBrand.Other,
             CardHolderName = "Test User"
         };
     }
@@ -71,9 +71,9 @@ public class GetTransactionsQueryTests : IDisposable
 
         var transactions = new List<Transaction>
         {
-            CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD1", 100, merchant, config),
-            CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD2", 200, merchant, config),
-            CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD3", 300, merchant, config)
+            CreateTestTransaction(merchant.Id, config.Id, "ORD1", 100, merchant, config),
+            CreateTestTransaction(merchant.Id, config.Id, "ORD2", 200, merchant, config),
+            CreateTestTransaction(merchant.Id, config.Id, "ORD3", 300, merchant, config)
         };
         
         transactions[0].CreatedAt = DateTime.UtcNow.AddMinutes(-1);
@@ -111,10 +111,10 @@ public class GetTransactionsQueryTests : IDisposable
         _dbContext.ConnectorConfigurations.Add(config);
         await _dbContext.SaveChangesAsync();
 
-        var t1 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD4", 100, merchant, config);
+        var t1 = CreateTestTransaction(merchant.Id, config.Id, "ORD4", 100, merchant, config);
         t1.Status = TransactionStatus.Completed;
         
-        var t2 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD5", 100, merchant, config);
+        var t2 = CreateTestTransaction(merchant.Id, config.Id, "ORD5", 100, merchant, config);
         t2.Status = TransactionStatus.Failed;
 
         _dbContext.Transactions.AddRange(new[] { t1, t2 });
@@ -145,13 +145,13 @@ public class GetTransactionsQueryTests : IDisposable
 
         var now = DateTime.UtcNow;
         
-        var t1 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD6", 100, merchant, config);
+        var t1 = CreateTestTransaction(merchant.Id, config.Id, "ORD6", 100, merchant, config);
         t1.CreatedAt = now.AddDays(-5);
         
-        var t2 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD7", 100, merchant, config);
+        var t2 = CreateTestTransaction(merchant.Id, config.Id, "ORD7", 100, merchant, config);
         t2.CreatedAt = now.AddDays(-2);
         
-        var t3 = CreateTestTransaction(merchant.Id, config.ConfigurationId, "ORD8", 100, merchant, config);
+        var t3 = CreateTestTransaction(merchant.Id, config.Id, "ORD8", 100, merchant, config);
         t3.CreatedAt = now;
 
         _dbContext.Transactions.AddRange(new[] { t1, t2, t3 });

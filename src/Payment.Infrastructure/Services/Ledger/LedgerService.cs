@@ -59,9 +59,8 @@ public class LedgerService : ILedgerService
         
         if (result.IsSuccess)
         {
-            transaction.SetLedgerTransactionId(result.Data!);
-            _transactionRepository.Update(transaction);
-            await _dbContext.SaveChangesAsync();
+            // LedgerTransactionId removed from entity per DBML alignment
+            // In production, consider storing this correlation in a separate table
             _logger.LogInformation("Ledger transaction recorded for payment {TransactionId}: {LedgerTxId}", transactionId, result.Data);
         }
         else

@@ -25,9 +25,12 @@ public static class DependencyInjection
         // Encryption Service (Singleton because it's stateless and used in OnModelCreating)
         services.AddSingleton<IEncryptionService, AesEncryptionService>();
 
+        var defaultConnection = configuration.GetConnectionString("DefaultConnection") ?? "";
         services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
-                   .UseSnakeCaseNamingConvention());
+        {
+            options.UseNpgsql(defaultConnection)
+                   .UseSnakeCaseNamingConvention();
+        });
 
         // DbContext kaydı
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
@@ -96,42 +99,49 @@ public static class DependencyInjection
         services.AddScoped<NestpayTransformer>();
         services.AddHttpClient<NestpayConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Nestpay"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Nestpay"))
             .AddPolicyHandlerFromRegistry("Nestpay-Retry")
             .AddPolicyHandlerFromRegistry("Nestpay-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.Halkbank.HalkbankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.Halkbank.HalkbankConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Halkbank"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Halkbank"))
             .AddPolicyHandlerFromRegistry("Halkbank-Retry")
             .AddPolicyHandlerFromRegistry("Halkbank-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.IsBank.IsBankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.IsBank.IsBankConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "IsBank"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "IsBank"))
             .AddPolicyHandlerFromRegistry("IsBank-Retry")
             .AddPolicyHandlerFromRegistry("IsBank-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Anadolubank"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Anadolubank"))
             .AddPolicyHandlerFromRegistry("Anadolubank-Retry")
             .AddPolicyHandlerFromRegistry("Anadolubank-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.Akbank.AkbankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.Akbank.AkbankConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Akbank"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Akbank"))
             .AddPolicyHandlerFromRegistry("Akbank-Retry")
             .AddPolicyHandlerFromRegistry("Akbank-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.DenizBank.DenizBankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.DenizBank.DenizBankConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "DenizBank"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "DenizBank"))
             .AddPolicyHandlerFromRegistry("DenizBank-Retry")
             .AddPolicyHandlerFromRegistry("DenizBank-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.Vakifbank.VakifbankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.Vakifbank.VakifbankConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Vakifbank"))
+            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Vakifbank"))
             .AddPolicyHandlerFromRegistry("Vakifbank-Retry")
             .AddPolicyHandlerFromRegistry("Vakifbank-CB");
 
@@ -146,7 +156,6 @@ public static class DependencyInjection
 
         // Background Jobs
         services.AddHostedService<Payment.Infrastructure.BackgroundJobs.BinSyncWorker>();
-        services.AddHostedService<Payment.Infrastructure.BackgroundJobs.WebhookOutboxWorker>();
 
         // Svix & Webhook
         services.Configure<Payment.Infrastructure.Services.AppSvixOptions>(configuration.GetSection(Payment.Infrastructure.Services.AppSvixOptions.SectionName));
@@ -165,11 +174,6 @@ public static class DependencyInjection
             configuration.GetSection(Payment.Infrastructure.Services.Reconciliation.ReconciliationOptions.SectionName));
         services.AddScoped<IReconciliationService, Payment.Infrastructure.Services.Reconciliation.ReconciliationService>();
 
-        // Settlement
-        services.Configure<Payment.Infrastructure.Services.Settlement.SettlementOptions>(
-            configuration.GetSection(Payment.Infrastructure.Services.Settlement.SettlementOptions.SectionName));
-        services.AddScoped<IValourService, Payment.Infrastructure.Services.Settlement.ValourService>();
-        services.AddScoped<ISettlementService, Payment.Infrastructure.Services.Settlement.SettlementService>();
 
         // Marketplace
         services.AddScoped<ISplitCalculator, Payment.Domain.Services.SplitCalculator>();
@@ -186,16 +190,13 @@ public static class DependencyInjection
         services.AddScoped<IRateLimitService, RateLimitService>();
         services.AddMemoryCache(); // For in-memory fallback
 
-        // Dead Letter Queue
-        services.AddScoped<IDlqService, DlqService>();
 
         // SLA Monitoring
         services.Configure<Payment.Infrastructure.Services.Monitoring.SlaOptions>(
             configuration.GetSection(Payment.Infrastructure.Services.Monitoring.SlaOptions.SectionName));
         services.AddScoped<ISlaService, Payment.Infrastructure.Services.Monitoring.SlaService>();
 
-        // Dispute Management
-        services.AddScoped<IDisputeService, DisputeService>();
+        // File Storage
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
         return services;

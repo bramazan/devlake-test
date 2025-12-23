@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
 using Payment.Domain.Enums;
@@ -50,7 +51,19 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var anadolubankResponse = DeserializeFromXml<AnadolubankResponse>(responseContent);
@@ -93,7 +106,7 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
         CancellationToken ct = default)
     {
         // Anadolubank custom XML PostAuth request
-        var merchantCode = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
+        var merchantCode = routerData.ConnectorConfig.TerminalId ?? string.Empty;
         var xmlRequest = $@"
             <AnadolubankRequest>
               <MerchantCode>{merchantCode}</MerchantCode>
@@ -103,7 +116,19 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
             </AnadolubankRequest>";
 
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.FlowId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var captureResponse = ParseAnadolubankCaptureResponse(responseContent, routerData.Request.Amount);
@@ -153,6 +178,24 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
         var pattern = $"<{tagName}>([^<]+)</{tagName}>";
         var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private string GetEndpointUrl(string? extraCredentials)
+    {
+        if (string.IsNullOrWhiteSpace(extraCredentials)) 
+            return "https://api.anadolubank.com.tr/vpos";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(extraCredentials);
+            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
+            {
+                return urlProp.GetString() ?? "https://api.anadolubank.com.tr/vpos";
+            }
+        }
+        catch { }
+        
+        return "https://api.anadolubank.com.tr/vpos";
     }
 
     private string SerializeToXml<T>(T obj)

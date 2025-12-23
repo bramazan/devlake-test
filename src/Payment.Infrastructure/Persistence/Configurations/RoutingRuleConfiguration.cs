@@ -8,25 +8,51 @@ public class RoutingRuleConfiguration : IEntityTypeConfiguration<RoutingRule>
 {
     public void Configure(EntityTypeBuilder<RoutingRule> builder)
     {
-        builder.HasKey(e => e.Id);
-        
-        builder.Property(e => e.Name).HasMaxLength(100).IsRequired();
-        builder.Property(e => e.BinNumber).HasMaxLength(8).IsRequired();
-        builder.Property(e => e.TargetConnectorCode).HasMaxLength(50).IsRequired();
-        builder.Property(e => e.MerchantId).HasMaxLength(50).IsRequired(false);
-        
-        // Indexes for fast lookup
-        builder.HasIndex(e => new { e.MerchantId, e.BinNumber });
-        builder.HasIndex(e => e.BinNumber);
-        
-        builder.Property(e => e.IsActive).HasDefaultValue(true);
+        builder.ToTable("routing_rules");
 
-        builder.Property(e => e.MinAmount)
-            .HasPrecision(18, 2)
-            .IsRequired(false);
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id)
+            .ValueGeneratedOnAdd(); // serial (auto-increment)
 
-        builder.Property(e => e.MaxAmount)
-            .HasPrecision(18, 2)
-            .IsRequired(false);
+        builder.Property(r => r.Name)
+            .HasMaxLength(100)
+            .IsRequired();
+
+        builder.Property(r => r.Priority)
+            .HasColumnType("smallint")
+            .IsRequired();
+
+        builder.Property(r => r.TargetConnectorConfigId)
+            .IsRequired();
+
+        builder.Property(r => r.FallbackConnectorConfigId);
+
+        builder.Property(r => r.Conditions)
+            .HasColumnType("jsonb")
+            .IsRequired();
+
+        builder.Property(r => r.IsActive)
+            .HasDefaultValue(true);
+
+        builder.Property(r => r.CreatedAt)
+            .IsRequired();
+
+        builder.Property(r => r.UpdatedAt);
+
+        // Relationships
+        builder.HasOne(r => r.TargetConnectorConfig)
+            .WithMany()
+            .HasForeignKey(r => r.TargetConnectorConfigId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(r => r.FallbackConnectorConfig)
+            .WithMany()
+            .HasForeignKey(r => r.FallbackConnectorConfigId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Indexes
+        builder.HasIndex(r => r.Priority);
     }
 }
+
+

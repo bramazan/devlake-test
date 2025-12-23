@@ -85,7 +85,7 @@ public class GetTransactionsQueryHandler : IRequestHandler<GetTransactionsQuery,
                 Status = t.Status,
                 CardHolderName = t.CardHolderName,
                 MaskedCardNumber = t.MaskedCardNumber,
-                CardBrand = t.CardBrand,
+                CardBrand = t.CardBrand.ToString(),
                 CreatedAt = t.CreatedAt,
                 ErrorMessage = t.Details != null ? t.Details.ErrorMessage : null
             })

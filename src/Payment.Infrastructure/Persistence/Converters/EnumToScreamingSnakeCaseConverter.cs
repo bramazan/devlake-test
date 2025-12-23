@@ -27,7 +27,7 @@ public class EnumToScreamingSnakeCaseConverter<TEnum> : ValueConverter<TEnum, st
     private static string FromScreamingSnakeCase(string value)
     {
         return string.Join("",
-            value.Split('_')
-                .Select(s => char.ToUpper(s[0]) + s.Substring(1).ToLower()));
+            value.Split('_', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant()));
     }
 }

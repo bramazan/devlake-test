@@ -19,7 +19,6 @@ public class UserDataExportService : IUserDataExportService
     {
         var merchant = await _context.Merchants
             .AsNoTracking()
-            .Include(m => m.SplitRules)
             .FirstOrDefaultAsync(m => m.Id == merchantId, cancellationToken);
 
         if (merchant == null)

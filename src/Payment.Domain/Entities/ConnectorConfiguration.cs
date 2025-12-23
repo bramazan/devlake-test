@@ -1,78 +1,96 @@
 using Payment.Domain.Common;
-using Payment.Domain.ValueObjects;
+using Payment.Domain.Enums;
 
 namespace Payment.Domain.Entities;
 
+/// <summary>
+/// Bank credentials and endpoints. Belongs to PF, not to merchants.
+/// </summary>
 public class ConnectorConfiguration : BaseEntity, IAggregateRoot
 {
-    public Guid ConfigurationId { get; private set; }
-    public int ConnectorId { get; private set; }
-    public Connector? Connector { get; private set; }
-    public string Name { get; private set; } // Nestpay Production, Garanti Test etc.
-    public string Mode { get; private set; } // test/production
-    public string BaseUrl { get; private set; }
+    public Guid ConnectorId { get; private set; }
+    
+    public string Name { get; private set; } = string.Empty;
+    public ConnectorMode Mode { get; private set; } = ConnectorMode.Test;
+    
+    // Credentials (should be encrypted at rest)
+    public string? ApiKey { get; private set; }
+    public string? SecretKey { get; private set; }
+    public string? Username { get; private set; }
+    public string? Password { get; private set; }
+    public string? TerminalId { get; private set; }
+    public string? StoreId { get; private set; }
+    
+    // Flexible field for bank-specific parameters
+    public string? ExtraCredentials { get; private set; }  // JSONB
+    
+    public bool IsActive { get; private set; } = true;
+    
+    // Navigation
+    public Connector Connector { get; private set; } = null!;
 
-    // Encrypted credentials
-    public SecretValue? ClientId { get; private set; }
-    public SecretValue? ClientSecret { get; private set; }
-    public SecretValue? ApiKey { get; private set; }
-    public SecretValue? StoreKey { get; private set; }
-    public string? ExtraCredentials { get; private set; } // JSONB - Encrypted
-
-    public bool IsActive { get; private set; }
-    public DateTime CreatedAt { get; private set; }
-    public DateTime? UpdatedAt { get; private set; }
-
-    // Constructor for EF Core
-    protected ConnectorConfiguration() { }
+    protected ConnectorConfiguration() { } // For EF Core
 
     public ConnectorConfiguration(
-        Guid configurationId,
-        int connectorId,
+        Guid connectorId,
         string name,
-        string mode,
-        string baseUrl,
-        SecretValue? clientId,
-        SecretValue? clientSecret,
-        SecretValue? apiKey,
-        SecretValue? storeKey,
-        string? extraCredentials,
-        bool isActive)
+        ConnectorMode mode,
+        string? apiKey = null,
+        string? secretKey = null,
+        string? username = null,
+        string? password = null,
+        string? terminalId = null,
+        string? storeId = null,
+        string? extraCredentials = null,
+        bool isActive = true)
     {
-        ConfigurationId = configurationId;
         ConnectorId = connectorId;
         Name = name;
         Mode = mode;
-        BaseUrl = baseUrl;
-        ClientId = clientId;
-        ClientSecret = clientSecret;
         ApiKey = apiKey;
-        StoreKey = storeKey;
+        SecretKey = secretKey;
+        Username = username;
+        Password = password;
+        TerminalId = terminalId;
+        StoreId = storeId;
         ExtraCredentials = extraCredentials;
         IsActive = isActive;
-        CreatedAt = DateTime.UtcNow;
     }
 
     public void Update(
         string name,
-        string mode,
-        string baseUrl,
-        SecretValue? clientId,
-        SecretValue? clientSecret,
-        SecretValue? apiKey,
-        SecretValue? storeKey,
+        ConnectorMode mode,
+        string? apiKey,
+        string? secretKey,
+        string? username,
+        string? password,
+        string? terminalId,
+        string? storeId,
         string? extraCredentials,
         bool isActive)
     {
         Name = name;
         Mode = mode;
-        BaseUrl = baseUrl;
-        ClientId = clientId;
-        ClientSecret = clientSecret;
         ApiKey = apiKey;
-        StoreKey = storeKey;
+        SecretKey = secretKey;
+        Username = username;
+        Password = password;
+        TerminalId = terminalId;
+        StoreId = storeId;
         ExtraCredentials = extraCredentials;
         IsActive = isActive;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public void Activate()
+    {
+        IsActive = true;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public void Deactivate()
+    {
+        IsActive = false;
         UpdatedAt = DateTime.UtcNow;
     }
 }

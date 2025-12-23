@@ -1,5 +1,4 @@
 using Payment.Domain.Common;
-using Payment.Domain.ValueObjects;
 
 namespace Payment.Domain.Entities;
 
@@ -27,13 +26,10 @@ public class Merchant : BaseEntity, IAggregateRoot
     public bool IsMarketplace { get; internal set; }
     public bool IsActive { get; internal set; }
     
-    // Recursive Hierarchy
+    // Recursive Hierarchy (parent_merchant_id in DBML)
     public Guid? ParentId { get; private set; }
     public virtual Merchant? Parent { get; private set; }
     public virtual ICollection<Merchant> SubMerchants { get; private set; } = new List<Merchant>();
-    
-    // Navigation (kept for business logic but will be removed in future phases)
-    public virtual ICollection<SplitRule> SplitRules { get; private set; } = new List<SplitRule>();
 
 #pragma warning disable CS8618
     internal Merchant() { } // For EF Core and Testing
@@ -104,18 +100,6 @@ public class Merchant : BaseEntity, IAggregateRoot
     public void Deactivate()
     {
         IsActive = false;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void AddSplitRule(SplitRule rule)
-    {
-        SplitRules.Add(rule);
-        UpdatedAt = DateTime.UtcNow;
-    }
-    
-    public void ClearSplitRules()
-    {
-        SplitRules.Clear();
         UpdatedAt = DateTime.UtcNow;
     }
 

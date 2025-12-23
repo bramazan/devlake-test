@@ -59,7 +59,6 @@ public class PaymentService : IPaymentService
             }
 
             var merchant = await _dbContext.Merchants
-                .Include(m => m.SplitRules)
                 .FirstOrDefaultAsync(m => m.Id == merchantId, ct);
 
             if (merchant == null || !merchant.IsActive)
@@ -81,7 +80,7 @@ public class PaymentService : IPaymentService
                 merchant.Id.ToString(), 
                 ct);
 
-            if (!routingResult.IsSuccess || !routingResult.Value.Any())
+            if (!routingResult.IsSuccess || routingResult.Value == null || !routingResult.Value.Any())
             {
                 return Result<ContractV1.PaymentResponse>.Failure(
                     ErrorCodes.ConfigurationError, 
@@ -90,6 +89,7 @@ public class PaymentService : IPaymentService
             }
 
             var targetConnectorCode = routingResult.Value.First();
+            _logger.LogInformation("Routing selected target connector code: {TargetConnectorCode}", targetConnectorCode);
             
             // Get active connector configurations
             var connectorConfigs = await _connectorConfigRepository.GetAllAsync(ct);
@@ -97,17 +97,26 @@ public class PaymentService : IPaymentService
             
             // Get all connectors and create a lookup dictionary
             var allConnectors = await _dbContext.Connectors.ToListAsync(ct);
-            var connectorLookup = allConnectors.ToDictionary(c => c.ConnectorId);
+            var connectorLookup = allConnectors.ToDictionary(c => c.Id);
             
             // Find matching connector config
             var connectorConfig = activeConfigs.FirstOrDefault(c => 
             {
-                if (c.ConnectorId > 0 && connectorLookup.TryGetValue(c.ConnectorId, out var connector))
+                if (connectorLookup.TryGetValue(c.ConnectorId, out var connector))
                 {
                     return connector.Name == targetConnectorCode;
                 }
                 return false;
             }) ?? activeConfigs.FirstOrDefault(); // Fallback
+
+            if (connectorConfig != null)
+            {
+                 _logger.LogInformation("Selected config: {ConfigName} (ID: {ConfigId}) for Connector: {ConnectorId}", connectorConfig.Name, connectorConfig.Id, connectorConfig.ConnectorId);
+            }
+            else
+            {
+                 _logger.LogWarning("No config selected even after fallback. Active configs count: {Count}", activeConfigs.Count);
+            }
 
             if (connectorConfig == null)
             {
@@ -126,7 +135,7 @@ public class PaymentService : IPaymentService
             // 4. Create Transaction Entity (Initial State)
             var transaction = new Transaction(
                 merchantId: merchant.Id,
-                connectorConfigId: connectorConfig.ConfigurationId,
+                connectorConfigId: connectorConfig.Id,
                 orderId: request.BasketId ?? Guid.NewGuid().ToString(),
                 amount: request.Amount.Amount,
                 currency: request.Amount.Currency,
@@ -137,7 +146,7 @@ public class PaymentService : IPaymentService
                 externalId: request.ExternalId,
                 bankCode: connectorConfig.Connector?.Bank?.Code,
                 maskedCardNumber: maskedPan,
-                cardBrand: cardBrand,
+                cardBrand: Enum.TryParse<CardBrand>(cardBrand, true, out var parsedCardBrand) ? parsedCardBrand : CardBrand.Other,
                 cardHolderName: cardHolderName,
                 description: request.Description
             );
@@ -197,7 +206,7 @@ public class PaymentService : IPaymentService
                         transactionId: transaction.Id,
                         name: item.Name,
                         price: item.Price,
-                        quantity: item.Quantity,
+                        quantity: (short)item.Quantity,
                         externalId: item.Id
                     );
                     _dbContext.BasketItems.Add(basketItem);
@@ -215,23 +224,56 @@ public class PaymentService : IPaymentService
                 MerchantId = request.MerchantId,
                 Amount = request.Amount,
                 Installment = request.Installment,
-                Card = new DomainModel.CardInfo
+                Card = request.Card != null ? new DomainModel.CardInfo
                 {
                     HolderName = request.Card.HolderName,
                     Number = request.Card.Number,
                     ExpireMonth = request.Card.ExpireMonth,
                     ExpireYear = request.Card.ExpireYear,
                     Cvv = request.Card.Cvv
-                },
+                } : new DomainModel.CardInfo(),
                 Buyer = request.Buyer != null ? new DomainModel.BuyerInfo
                 {
-                    Id = request.Buyer.Id,
-                    Name = request.Buyer.Name,
-                    Email = request.Buyer.Email,
-                    Phone = request.Buyer.Phone,
-                    Ip = request.Buyer.IpAddress
+                    Id = request.Buyer.Id ?? string.Empty,
+                    Name = request.Buyer.Name ?? string.Empty,
+                    Surname = request.Buyer.Surname ?? string.Empty,
+                    IdentityNumber = request.Buyer.IdentityNumber ?? string.Empty,
+                    Email = request.Buyer.Email ?? string.Empty,
+                    Phone = request.Buyer.Phone ?? string.Empty,
+                    IpAddress = request.Buyer.IpAddress ?? string.Empty
                 } : null,
-                // Map other fields as needed
+                BillingAddress = request.BillingAddress != null ? new DomainModel.AddressInfo
+                {
+                    ContactName = request.BillingAddress.ContactName,
+                    City = request.BillingAddress.City,
+                    Country = request.BillingAddress.Country,
+                    Address = request.BillingAddress.Address,
+                    PostalCode = request.BillingAddress.PostalCode
+                } : null,
+                ShippingAddress = request.ShippingAddress != null ? new DomainModel.AddressInfo
+                {
+                    ContactName = request.ShippingAddress.ContactName,
+                    City = request.ShippingAddress.City,
+                    Country = request.ShippingAddress.Country,
+                    Address = request.ShippingAddress.Address,
+                    PostalCode = request.ShippingAddress.PostalCode
+                } : null,
+                ExternalId = request.ExternalId,
+                BasketId = request.BasketId,
+                Description = request.Description,
+                Order = request.BasketItems?.Any() == true ? new DomainModel.OrderInfo
+                {
+                    Id = request.BasketId,
+                    Description = request.Description, // Fallback description
+                    Items = request.BasketItems.Select(i => new DomainModel.OrderItem
+                    {
+                        Id = i.Id,
+                        Name = i.Name,
+                        Quantity = i.Quantity,
+                        Price = new Domain.ValueObjects.Money(i.Price, request.Amount.Currency)
+                    }).ToList()
+                } : null,
+                Metadata = request.Metadata
             };
 
             var routerData = PaymentRouterData<DomainModel.PaymentRequest, DomainModel.PaymentResponse>.Create(
@@ -257,25 +299,8 @@ public class PaymentService : IPaymentService
             {
                 transaction.MarkAsCompleted();
 
-                try
-                {
-                    // Calculate and Save Split
-                    var splitResult = _splitCalculator.Calculate(transaction.Amount, merchant.SplitRules);
-                    var transactionSplit = new TransactionSplit(
-                        transaction.Id,
-                        splitResult.PlatformAmount,
-                        splitResult.SubMerchantAmount,
-                        splitResult.RemainingAmount
-                    );
-                    await _dbContext.TransactionSplits.AddAsync(transactionSplit, ct);
-                    _logger.LogInformation("Split calculated for Transaction {TransactionId}: Platform={Platform}, Sub={Sub}, Rem={Rem}", 
-                        transaction.Id, splitResult.PlatformAmount, splitResult.SubMerchantAmount, splitResult.RemainingAmount);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error calculating split for Transaction {TransactionId}", transaction.Id);
-                    // We do not fail the transaction if split fails, but log it.
-                }
+                // SplitRules feature removed - skip split calculation
+                _logger.LogDebug("Split calculation skipped (feature removed) for Transaction {TransactionId}", transaction.Id);
             }
             else
             {
@@ -374,8 +399,8 @@ public class PaymentService : IPaymentService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error processing payment");
-            return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.SystemError, ex.Message, ErrorCategories.SystemError);
+            _logger.LogError(ex, "Error processing payment. Inner Exception: {InnerMessage}", ex.InnerException?.Message);
+            return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.SystemError, ex.Message + (ex.InnerException != null ? " Inner: " + ex.InnerException.Message : ""), ErrorCategories.SystemError);
         }
     }
 
@@ -489,12 +514,7 @@ public class PaymentService : IPaymentService
             }
 
             // 9. Update Transaction with 3DS Session
-            transaction.InitThreeDS();
-            
-            // Store 3DS session ID in TransactionDetails
-            var threeDsDetails = TransactionDetails.Create(transaction.Id);
-            threeDsDetails.InitThreeDS(threeDSessionId, Domain.Enums.SecureType.ThreeDSv2);
-            _dbContext.TransactionDetails.Add(threeDsDetails);
+            transaction.InitThreeDS(threeDSessionId);
             
             _transactionRepository.Update(transaction);
             await _dbContext.SaveChangesAsync(ct);
@@ -539,10 +559,11 @@ public class PaymentService : IPaymentService
             _logger.LogInformation("3DS Callback processing: SessionId={SessionId}, mdStatus={MdStatus}", 
                 sessionId, mdStatus);
 
-            // 1. Find Transaction by ThreeDSessionId (now in Details)
+            // 1. Find Transaction by session Id (stored as external lookup via transaction Id or callback correlation)
+            // Since ThreeDSessionId was removed, we use direct transaction lookup or a correlation table
             var transaction = await _dbContext.Transactions
                 .Include(t => t.Details)
-                .FirstOrDefaultAsync(t => t.Details != null && t.Details.ThreeDSessionId == sessionId, ct);
+                .FirstOrDefaultAsync(t => t.Id.ToString() == sessionId || t.OrderId == sessionId, ct);
 
             if (transaction == null)
             {
@@ -553,9 +574,9 @@ public class PaymentService : IPaymentService
                     ErrorCategories.NotFound);
             }
 
-            // 2. Check session not expired (5 min TTL)
-            var expiryTime = transaction.Details?.ThreeDInitiatedAt?.AddMinutes(5);
-            if (expiryTime.HasValue && DateTime.UtcNow > expiryTime.Value)
+            // 2. Session expiry check (5 min from created)
+            var expiryTime = transaction.CreatedAt.AddMinutes(5);
+            if (DateTime.UtcNow > expiryTime)
             {
                 _logger.LogWarning("3DS Callback failed: Session expired. SessionId={SessionId}", sessionId);
                 transaction.MarkAsFailed("SESSION_EXPIRED", "3DS session has expired");
@@ -572,8 +593,8 @@ public class PaymentService : IPaymentService
                 });
             }
 
-            // 3. Check transaction not already processed (should be Processing with 3DS initiated)
-            if (transaction.Status != TransactionStatus.Processing || transaction.Details?.ThreeDSessionId == null)
+            // 3. Check transaction not already processed (should be Processing)
+            if (transaction.Status != TransactionStatus.Processing)
             {
                 _logger.LogWarning("3DS Callback failed: Already processed. SessionId={SessionId}, Status={Status}", 
                     sessionId, transaction.Status);
@@ -602,11 +623,11 @@ public class PaymentService : IPaymentService
             var callbackData = new DomainModel.ThreeDSecure.ThreeDSecureCallbackData
             {
                 TransactionId = transaction.Id.ToString(),
-                MdStatus = mdStatus,
-                Cavv = cavv,
-                Eci = eci,
-                Xid = xid,
-                Hash = hash
+                MdStatus = mdStatus!,
+                Cavv = cavv!,
+                Eci = eci!,
+                Xid = xid!,
+                Hash = hash!
             };
 
             var verificationResult = await connector.Verify3DSecureCallbackAsync(callbackData, ct);
@@ -714,7 +735,7 @@ public class PaymentService : IPaymentService
             // 5. Build 3DS Complete Request
             var completeRequest = new DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest
             {
-                ThreeDSessionId = transaction.Details?.ThreeDSessionId ?? "",
+                ThreeDSessionId = transaction.Id.ToString(),
                 TransactionId = transaction.Id.ToString(),
                 CallbackParameters = new Dictionary<string, string>
                 {
@@ -726,7 +747,7 @@ public class PaymentService : IPaymentService
             };
 
             var routerData = PaymentRouterData<DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest, DomainModel.PaymentResponse>.Create(
-                flowId: transaction.Details?.ThreeDSessionId ?? Guid.NewGuid().ToString(),
+                flowId: transaction.Id.ToString(),
                 merchantId: transaction.MerchantId.ToString(),
                 config: connectorConfig,
                 request: completeRequest,
@@ -1101,7 +1122,7 @@ public class PaymentService : IPaymentService
                 Status = transaction.Status.ToString().ToUpperInvariant(),
                 TotalRefunded = transaction.TotalRefundedAmount,
                 RemainingAmount = transaction.Amount - transaction.TotalRefundedAmount,
-                RefundedAt = refund.CompletedAt,
+                RefundedAt = refund.UpdatedAt,
                 Message = transaction.Status == TransactionStatus.Refunded
                     ? "Full refund completed successfully"
                     : "Partial refund completed successfully"

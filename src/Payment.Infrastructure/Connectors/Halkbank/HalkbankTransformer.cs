@@ -4,6 +4,7 @@ using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
 using Payment.Infrastructure.Connectors.Halkbank.Models;
 
+
 namespace Payment.Infrastructure.Connectors.Halkbank;
 
 public class HalkbankTransformer : IConnectorTransformer<HalkbankRequest, HalkbankResponse>
@@ -12,48 +13,63 @@ public class HalkbankTransformer : IConnectorTransformer<HalkbankRequest, Halkba
     {
         var halkbankRequest = new HalkbankRequest
         {
-            Mode = "PROD", // Or from config if needed
-            Version = "1.0",
-            Auth = new HalkbankAuth
-            {
-                ClientId = config.ClientId?.Value,
-                Password = config.ClientSecret?.Value,
-                Mode = "PROD"
-            },
-            Order = new HalkbankOrder
-            {
-                OrderId = request.Order?.Id ?? request.TransactionId,
-                TransId = request.TransactionId, // Usually same or mapped
-                GroupId = "", // Optional
-                Currency = MapCurrency(request.Amount.Currency),
-                Amount = request.Amount.Amount.ToString("F2", CultureInfo.InvariantCulture),
-                Installment = request.Installment > 1 ? request.Installment.ToString() : "",
-                Card = new HalkbankCard
-                {
-                    Number = request.Card.Number,
-                    Expiry = $"{request.Card.ExpireMonth}{request.Card.ExpireYear}", // Check format, usually MMYY or MM/YY. Nestpay uses MM/YY. Halkbank often MMYY or MM/YY. I will assume MMYY based on common XML.
-                    Cvv = request.Card.Cvv,
-                    CardHolder = request.Card.HolderName
-                }
-            }
+            Name = config.Username,     // API User
+            Password = config.Password,  // API Password
+            ClientId = config.TerminalId, // Terminal ID / Store ID usually maps here for Nestpay
+            Type = "Auth", // Sale
+            OrderId = !string.IsNullOrEmpty(request.ExternalId) ? request.ExternalId : (request.Order?.Id ?? request.TransactionId),
+            GroupId = request.BasketId ?? "",
+            Currency = MapCurrency(request.Amount.Currency),
+            Taksit = request.Installment > 1 ? request.Installment.ToString() : "",
+            Number = request.Card.Number,
+            Expires = $"{request.Card.ExpireMonth.PadLeft(2, '0')}/{request.Card.ExpireYear}", // MM/yyyy format for Nestpay
+            Cvv2Val = request.Card.Cvv,
+            Total = request.Amount.Amount.ToString("F2", CultureInfo.InvariantCulture),
+            
+            // Rich Data Mapping
+            Email = request.Buyer?.Email ?? "",
+            IPAddress = request.Buyer?.IpAddress ?? "",
+            Extra = request.Description ?? "", // Mapping Description to Extra (or could be custom field)
+            
+            BillTo = request.BillingAddress != null ? MapAddress(request.BillingAddress, request.Buyer) : null,
+            ShipTo = request.ShippingAddress != null ? MapAddress(request.ShippingAddress, request.Buyer) : null,
+            OrderItemList = request.Order?.Items?.Select(MapOrderItem).ToList()
         };
-
-        if (request.Metadata.TryGetValue("SubMerchantKey", out var subMerchantKey))
-        {
-            halkbankRequest.Order.SubMerchantKey = subMerchantKey;
-        }
-
-        if (request.Metadata.TryGetValue("SubMerchantType", out var subMerchantType))
-        {
-            halkbankRequest.Order.SubMerchantType = subMerchantType;
-        }
 
         return halkbankRequest;
     }
 
+    private HalkbankAddress MapAddress(AddressInfo address, BuyerInfo? buyer)
+    {
+        return new HalkbankAddress
+        {
+            Name = address.ContactName ?? buyer?.Name + " " + buyer?.Surname,
+            Street1 = address.Address,
+            City = address.City,
+            PostalCode = address.PostalCode,
+            Country = address.Country,
+            TelVoice = buyer?.Phone ?? ""
+        };
+    }
+
+    private HalkbankOrderItem MapOrderItem(OrderItem item)
+    {
+        return new HalkbankOrderItem
+        {
+            Id = item.Id ?? "",
+            ProductCode = item.Id ?? "",
+            ItemNumber = item.Id ?? "",
+            Qty = item.Quantity,
+            Desc = item.Name ?? "",
+            Price = item.Price?.Amount.ToString("F2", CultureInfo.InvariantCulture) ?? "0.00",
+            Total = ((item.Price?.Amount ?? 0) * item.Quantity).ToString("F2", CultureInfo.InvariantCulture)
+        };
+    }
+
     public PaymentResponse TransformResponse(HalkbankResponse response, PaymentRequest originalRequest)
     {
-        var isSuccess = response.ResponseCode == "00";
+        // Nestpay response success check: Response == "Approved" (or ProcReturnCode == "00")
+        var isSuccess = response.Response == "Approved";
 
         var paymentResponse = new PaymentResponse
         {
@@ -72,7 +88,16 @@ public class HalkbankTransformer : IConnectorTransformer<HalkbankRequest, Halkba
 
         if (!isSuccess)
         {
-            paymentResponse.Error = MapError(response.ResponseCode, response.ResponseMessage);
+            var errorMsg = !string.IsNullOrEmpty(response.ErrMsg) ? response.ErrMsg : response.Response;
+            var code = !string.IsNullOrEmpty(response.ProcReturnCode) ? response.ProcReturnCode : "UNKNOWN";
+            
+            // Check Extra Error Code
+            if (response.Extra != null && !string.IsNullOrEmpty(response.Extra.ErrorCode))
+            {
+               code += $"-{response.Extra.ErrorCode}";
+            }
+
+            paymentResponse.Error = MapError(code, errorMsg);
         }
 
         return paymentResponse;

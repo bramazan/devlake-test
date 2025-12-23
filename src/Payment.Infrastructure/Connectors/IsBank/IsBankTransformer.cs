@@ -16,8 +16,8 @@ public class IsBankTransformer : IConnectorTransformer<IsBankRequest, IsBankResp
             Version = "1.0",
             Auth = new IsBankAuth
             {
-                ClientId = config.ClientId?.Value,
-                Password = config.ClientSecret?.Value,
+                ClientId = config.TerminalId,
+                Password = config.Password,
                 Mode = "PROD"
             },
             Order = new IsBankOrder

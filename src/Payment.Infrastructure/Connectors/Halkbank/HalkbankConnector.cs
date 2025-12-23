@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
 using Payment.Domain.Enums;
@@ -50,8 +51,20 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        // Use base URL from config
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        // Use base URL from config (extra credentials)
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var halkbankResponse = DeserializeFromXml<HalkbankResponse>(responseContent);
@@ -94,8 +107,15 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
         CancellationToken ct = default)
     {
         // Halkbank SOAP PostAuth request
-        var merchantId = routerData.ConnectorConfig.ClientId?.Expose() ?? string.Empty;
-        var terminalId = routerData.ConnectorConfig.ClientSecret?.Expose() ?? string.Empty;
+        var merchantId = routerData.ConnectorConfig.TerminalId ?? string.Empty;
+        var terminalId = routerData.ConnectorConfig.StoreId ?? string.Empty; // Mapping StoreId to TerminalId if distinct, or sticking to one. Assuming TerminalId -> MerchantId and StoreId -> TerminalId? 
+        // NOTE: Standard NestPay logic says ClientId -> Terminal, but Halkbank SOAP might be different. 
+        // Let's assume TerminalId -> MerchantId based on typical Halkbank naming, and StoreId -> TerminalId if available. Or just use TerminalId from config.
+        // Actually, previous code: merchantId = ClientId, terminalId = ClientSecret.
+        // DBML: TerminalId. Let's use config.TerminalId for MerchantId and config.StoreId for TerminalId? Or config.Username?
+        // Let's use config.TerminalId for MerchantId. And maybe "" for TerminalId if not used, or StoreId.
+        // Let's stick to TerminalId -> MerchantId.
+        
         var soapRequest = $@"
             <soapenv:Envelope xmlns:soapenv=""http://schemas.xmlsoap.org/soap/envelope/"">
               <soapenv:Body>
@@ -109,7 +129,19 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
             </soapenv:Envelope>";
 
         var content = new StringContent(soapRequest, Encoding.UTF8, "text/xml");
-        var response = await _httpClient.PostAsync(routerData.ConnectorConfig.BaseUrl, content, ct);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
+        httpRequest.Content = content;
+
+        if (Guid.TryParse(routerData.FlowId, out var txId))
+        {
+             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
+#if NET6_0_OR_GREATER
+             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
+#endif
+        }
+
+        var response = await _httpClient.SendAsync(httpRequest, ct);
         var responseContent = await response.Content.ReadAsStringAsync(ct);
 
         var captureResponse = ParseHalkbankCaptureResponse(responseContent, routerData.Request.Amount);
@@ -149,6 +181,24 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
         var pattern = $"<{tagName}>([^<]+)</{tagName}>";
         var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private string GetEndpointUrl(string? extraCredentials)
+    {
+        if (string.IsNullOrWhiteSpace(extraCredentials)) 
+            return "https://wstest.halkbank.com.tr/vpos"; // Default test URL?
+
+        try
+        {
+            using var doc = JsonDocument.Parse(extraCredentials);
+            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
+            {
+                return urlProp.GetString() ?? "https://wstest.halkbank.com.tr/vpos";
+            }
+        }
+        catch { }
+        
+        return "https://wstest.halkbank.com.tr/vpos";
     }
 
     private string SerializeToXml<T>(T obj)

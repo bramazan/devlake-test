@@ -12,9 +12,9 @@ public class NestpayTransformer : IConnectorTransformer<CC5Request, CC5Response>
     {
         var cc5Request = new CC5Request
         {
-            Name = config.ClientId?.Value, // Mapping Name to ApiKey
-            Password = config.ClientSecret?.Value, // Mapping Password to ClientSecret
-            ClientId = config.StoreKey?.Value,
+            Name = config.Username, // NestPay API user (Name field)
+            Password = config.Password, // NestPay API password
+            ClientId = config.TerminalId, // NestPay terminal/merchant ID
             Type = "Auth", // Default to Auth
             OrderId = request.Order?.Id ?? request.TransactionId,
             Total = request.Amount.Amount.ToString("F2", CultureInfo.InvariantCulture), // Format amount

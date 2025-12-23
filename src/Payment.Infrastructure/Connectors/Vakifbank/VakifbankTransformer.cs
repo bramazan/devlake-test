@@ -17,9 +17,9 @@ public class VakifbankTransformer
 
         return new VakifbankRequest
         {
-            MerchantId = config.ClientId?.Value ?? string.Empty,
-            Password = config.ClientSecret?.Value ?? string.Empty,
-            TerminalNo = config.StoreKey?.Value ?? string.Empty, // Assuming StoreKey is used for TerminalId
+            MerchantId = config.StoreId ?? string.Empty,
+            Password = config.Password ?? string.Empty,
+            TerminalNo = config.TerminalId ?? string.Empty,
             Pan = request.Card.Number,
             Expiry = expiry,
             Cvv = request.Card.Cvv,
