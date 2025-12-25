@@ -11,6 +11,7 @@ public interface IPaymentService
     Task<Result<PaymentResponse>> ProcessPaymentAsync(PaymentRequest request, CancellationToken ct = default);
     Task<Result<PaymentResponse>> GetPaymentStatusAsync(Guid transactionId, CancellationToken ct = default);
     Task<Result<InitThreeDSecureResponse>> InitThreeDSecureAsync(Guid transactionId, InitThreeDSecureRequest request, CancellationToken ct = default);
+    Task<Result<InitThreeDSecureResponse>> Init3DPaymentAsync(Init3DPaymentRequest request, CancellationToken ct = default);
     Task<Result<ThreeDSecureCallbackResult>> ProcessThreeDSecureCallbackAsync(
         string sessionId, 
         string? mdStatus, 

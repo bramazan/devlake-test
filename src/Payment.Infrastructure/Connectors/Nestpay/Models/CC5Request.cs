@@ -16,4 +16,17 @@ public class CC5Request
     public string Expires { get; set; } // MM/YYYY
     public string Cvv2Val { get; set; }
     public string Taksit { get; set; }
+
+    // 3D Secure Fields
+    [XmlElement("PayerSecurityLevel")]
+    public string PayerSecurityLevel { get; set; } // ECI
+
+    [XmlElement("PayerTxnId")]
+    public string PayerTxnId { get; set; } // XID
+
+    [XmlElement("PayerAuthenticationCode")]
+    public string PayerAuthenticationCode { get; set; } // CAVV
+
+    [XmlElement("Md")]
+    public string Md { get; set; } // MD
 }

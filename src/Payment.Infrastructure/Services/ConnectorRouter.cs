@@ -22,11 +22,10 @@ public class ConnectorRouter : IConnectorRouter
     {
         if (config.Connector == null)
         {
-            // Fallback if Connector entity is not loaded, though it should be.
-            // In a real scenario, we might throw or try to load it.
-            // For now, assuming it's loaded or we can infer from other properties if needed.
+            // Fallback
             var conn = _serviceProvider.GetRequiredService<SimulatedPaymentConnector>();
-            return new Connectors.Decorators.MetricCollectingConnectorDecorator(conn, _metricsCollector);
+            var loggingConn = new Connectors.Decorators.LoggingConnectorDecorator(conn, _serviceProvider);
+            return new Connectors.Decorators.MetricCollectingConnectorDecorator(loggingConn, _metricsCollector);
         }
 
         IPaymentConnector connector = config.Connector.Type switch
@@ -50,7 +49,8 @@ public class ConnectorRouter : IConnectorRouter
             _ => _serviceProvider.GetRequiredService<SimulatedPaymentConnector>()
         };
 
-        return new Connectors.Decorators.MetricCollectingConnectorDecorator(connector, _metricsCollector);
+        var loggingDecorator = new Connectors.Decorators.LoggingConnectorDecorator(connector, _serviceProvider);
+        return new Connectors.Decorators.MetricCollectingConnectorDecorator(loggingDecorator, _metricsCollector);
     }
 
     public IVoidConnector? GetVoidConnector(ConnectorConfiguration config)

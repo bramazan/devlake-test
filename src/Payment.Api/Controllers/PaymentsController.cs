@@ -65,6 +65,28 @@ public class PaymentsController : ControllerBase
     }
 
     /// <summary>
+    /// Initialize a new payment flow with 3D Secure in a single step.
+    /// Creates the transaction and returns the 3D Secure redirect content (HTML).
+    /// </summary>
+    [HttpPost("3d-init")]
+    [ProducesResponseType(typeof(InitThreeDSecureResponse), 200)]
+    [ProducesResponseType(typeof(InitThreeDSecureResponse), 400)]
+    public async Task<IActionResult> Init3DPayment([FromBody] Init3DPaymentRequest request, CancellationToken ct)
+    {
+        var command = new Application.Features.Payments.Commands.Init3DPayment.Init3DPaymentCommand(request);
+        var result = await _mediator.Send(command, ct);
+        
+        if (!result.IsSuccess)
+        {
+            return result.ErrorCategory == "NotFound" 
+                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
+                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
+        }
+        
+        return Ok(result.Value);
+    }
+
+    /// <summary>
     /// Complete 3D Secure payment after successful bank verification.
     /// Must be called after 3DS callback has verified the transaction (status = ThreeDCompleted).
     /// </summary>

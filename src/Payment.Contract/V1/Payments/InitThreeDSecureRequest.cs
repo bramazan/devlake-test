@@ -14,4 +14,9 @@ public class InitThreeDSecureRequest
     /// Merchant's cancel URL if user cancels 3DS
     /// </summary>
     public string? CancelUrl { get; set; }
+
+    /// <summary>
+    /// Card information for 3D Secure initialization (Required for NestPay)
+    /// </summary>
+    public CardInfo? Card { get; set; }
 }

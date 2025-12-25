@@ -73,9 +73,9 @@ services:
           "CMD",
           "/bin/sh",
           "-c",
-          "exec 3<>/dev/tcp/localhost/3068 && echo -e 'GET /_info HTTP/1.1\\r\\n
-            Host: localhost\\r\\n
-            \\r\\n
+          "exec 3<>/dev/tcp/localhost/3068 && echo -e 'GET /_info HTTP/1.1\\r\
+            Host: localhost\\r\
+            \\r\
             ' >&3 && cat <&3 | grep -q ledger"
         ]
       interval: 10s

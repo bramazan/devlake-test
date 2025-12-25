@@ -21,6 +21,7 @@ public class TransactionDetails : BaseEntity
     public string? Eci { get; private set; }
     public string? Xid { get; private set; }
     public string? ThreeDsServerTransId { get; private set; }
+    public string? RequestHash { get; private set; }
     
     // Error Fields
     public string? ErrorCode { get; private set; }
@@ -65,6 +66,11 @@ public class TransactionDetails : BaseEntity
         Xid = xid;
         MdStatus = mdStatus;
         ThreeDsServerTransId = threeDsServerTransId;
+    }
+    
+    public void SetRequestHash(string hash)
+    {
+        RequestHash = hash;
     }
     
 

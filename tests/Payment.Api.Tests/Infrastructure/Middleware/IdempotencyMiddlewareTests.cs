@@ -85,7 +85,7 @@ public class IdempotencyMiddlewareTests
         RequestDelegate next = async (ctx) =>
         {
              ctx.Response.StatusCode = 200;
-             await ctx.Response.WriteAsync("{\"id\":1}");
+             await ctx.Response.WriteAsync("{"id":1}");
         };
         
         var middleware = new IdempotencyMiddleware(next, _mockRedis.Object, _mockLogger.Object);

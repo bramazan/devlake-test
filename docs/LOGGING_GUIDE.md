@@ -632,7 +632,7 @@ catch (BankConnectionException ex)
   "error": {
     "type": "Payment.Domain.Exceptions.BankConnectionException",
     "message": "Connection to bank timed out after 30 seconds",
-    "stack_trace": "   at Payment.Infrastructure.BankConnector.ProcessAsync(...)\n   at Payment.Application.PaymentService.ChargeAsync(...)"
+    "stack_trace": "   at Payment.Infrastructure.BankConnector.ProcessAsync(...)   at Payment.Application.PaymentService.ChargeAsync(...)"
   },
   "payload": {
     "BankCode": "AKBANK"
