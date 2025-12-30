@@ -27,12 +27,10 @@ public class BinCodeConfiguration : IEntityTypeConfiguration<BinCode>
             .HasMaxLength(100);
 
         builder.Property(e => e.CardType)
-            .HasConversion(new EnumToScreamingSnakeCaseConverter<CardType>())
-            .HasMaxLength(20);
+            .HasConversion(new EnumToScreamingSnakeCaseConverter<CardType>());
 
         builder.Property(e => e.CardAssociation)
-            .HasConversion(new EnumToScreamingSnakeCaseConverter<CardAssociation>())
-            .HasMaxLength(20);
+            .HasConversion(new EnumToScreamingSnakeCaseConverter<CardAssociation>());
 
         builder.Property(e => e.CardBrand)
             .HasConversion(new EnumToScreamingSnakeCaseConverter<CardBrand>())

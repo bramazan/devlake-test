@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Distributed;
@@ -47,6 +49,12 @@ public class IdempotencyMiddleware
         // In real world, we might want to prefix with MerchantId from User/Auth context.
         var cacheKey = $"idempotency:{idempotencyKey}";
 
+        // Read and hash the request body
+        context.Request.EnableBuffering();
+        var requestBody = await new StreamReader(context.Request.Body).ReadToEndAsync();
+        context.Request.Body.Position = 0; // Reset stream position for downstream handlers
+        var requestHash = ComputeHash(requestBody);
+
         // Check if key exists
         var cachedValue = await db.StringGetAsync(cacheKey);
         if (cachedValue.HasValue)
@@ -57,6 +65,21 @@ public class IdempotencyMiddleware
             {
                  // Should not happen if Redis data is valid
                 await _next(context);
+                return;
+            }
+
+            // Check if request hash matches - if different request body, reject
+            if (!string.IsNullOrEmpty(record.RequestHash) && record.RequestHash != requestHash)
+            {
+                _logger.LogWarning("Idempotency key {IdempotencyKey} reused with different request body", idempotencyKey);
+                context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+                await context.Response.WriteAsJsonAsync(new ProblemDetails
+                {
+                    Type = "IDEMPOTENCY_KEY_REUSE",
+                    Title = "Idempotency Key Already Used",
+                    Status = StatusCodes.Status422UnprocessableEntity,
+                    Detail = "This idempotency key has been used with a different request. Please use a new idempotency key for different requests."
+                });
                 return;
             }
 
@@ -89,11 +112,12 @@ public class IdempotencyMiddleware
             }
         }
 
-        // Key doesn't exist, create PROCESSING record
+        // Key doesn't exist, create PROCESSING record with request hash
         // Use SET NX to ensure atomicity
         var processingRecord = new IdempotencyRecord
         {
             Status = "PROCESSING",
+            RequestHash = requestHash,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -106,6 +130,25 @@ public class IdempotencyMiddleware
         if (!success)
         {
             // Race condition: someone else inserted the key just now
+            // Re-fetch to check if it was same request or different
+            var existingValue = await db.StringGetAsync(cacheKey);
+            if (existingValue.HasValue)
+            {
+                var existingRecord = JsonSerializer.Deserialize<IdempotencyRecord>(existingValue.ToString());
+                if (existingRecord != null && !string.IsNullOrEmpty(existingRecord.RequestHash) && existingRecord.RequestHash != requestHash)
+                {
+                    context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+                    await context.Response.WriteAsJsonAsync(new ProblemDetails
+                    {
+                        Type = "IDEMPOTENCY_KEY_REUSE",
+                        Title = "Idempotency Key Already Used",
+                        Status = StatusCodes.Status422UnprocessableEntity,
+                        Detail = "This idempotency key has been used with a different request. Please use a new idempotency key for different requests."
+                    });
+                    return;
+                }
+            }
+            
             context.Response.StatusCode = StatusCodes.Status409Conflict;
              await context.Response.WriteAsJsonAsync(new ProblemDetails
             {
@@ -131,16 +174,13 @@ public class IdempotencyMiddleware
             var responseText = await new StreamReader(context.Response.Body).ReadToEndAsync();
             context.Response.Body.Seek(0, SeekOrigin.Begin);
 
-            // Update Redis Record to COMPLETED
-            // Only if 2xx or maybe determined by business logic. Usually we cache result regardless.
-            // But we might not want to cache 500 errors as idempotent forever? 
-            // Standard approach: Cache the result.
-            
+            // Update Redis Record to COMPLETED with the request hash preserved
             var completedRecord = new IdempotencyRecord
             {
                 Status = "COMPLETED",
                 StatusCode = context.Response.StatusCode,
                 Body = responseText,
+                RequestHash = requestHash,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -150,9 +190,7 @@ public class IdempotencyMiddleware
         }
         catch (Exception)
         {
-            // If exception occurs, delete the key so it can be retried?
-            // Or leave it as processing (will expire)? 
-            // Better to remove it to allow immediate retry.
+            // If exception occurs, delete the key so it can be retried
             await db.KeyDeleteAsync(cacheKey);
             throw; // Re-throw for global handler
         }
@@ -161,6 +199,12 @@ public class IdempotencyMiddleware
              context.Response.Body = originalBodyStream;
         }
     }
+
+    private static string ComputeHash(string input)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+        return Convert.ToHexString(bytes);
+    }
 }
 
 public class IdempotencyRecord
@@ -168,5 +212,6 @@ public class IdempotencyRecord
     public string Status { get; set; } = string.Empty; // PROCESSING, COMPLETED
     public int StatusCode { get; set; }
     public string? Body { get; set; }
+    public string? RequestHash { get; set; }
     public DateTime CreatedAt { get; set; }
 }

@@ -479,13 +479,18 @@ public class PaymentService : IPaymentService
             var connector = _connectorRouter.GetConnector(connectorConfig);
 
             // 6. Build 3DS Init Request
+            // Use the original callbackUrl from portal if provided (absolute URL), otherwise internal relative
+            var callbackUrl = !string.IsNullOrEmpty(request.CallbackUrl) 
+                ? request.CallbackUrl 
+                : $"/api/v1/3ds/callback/{threeDSessionId}";
+            
             var threeDInitRequest = new DomainModel.ThreeDSecure.ThreeDSecureInitRequest
             {
                 Amount = transaction.Amount,
                 Currency = transaction.Currency,
                 InstallmentCount = transaction.InstallmentCount,
-                CallbackUrl = $"/api/v1/3ds/callback/{threeDSessionId}",
-                CancelUrl = request.CancelUrl ?? "",
+                CallbackUrl = callbackUrl,
+                CancelUrl = request.CancelUrl ?? callbackUrl,
                 OrderId = transaction.OrderId,
                 Card = request.Card != null ? new DomainModel.CardInfo 
                 {

@@ -163,6 +163,22 @@ try
 
     builder.Services.AddOpenApi();
 
+    // CORS for Portal
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy("AllowPortal", policy =>
+        {
+            policy.WithOrigins(
+                    "http://localhost:3000",
+                    "http://localhost:3001",
+                    "http://127.0.0.1:3000",
+                    "http://127.0.0.1:3001")
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        });
+    });
+
     builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInstallmentsQuery).Assembly));
 
     var app = builder.Build();
@@ -185,6 +201,9 @@ try
 
     // Use Correlation ID middleware - must be early in the pipeline
     app.UseCorrelationId();
+
+    // CORS - must be VERY EARLY to cover error responses
+    app.UseCors("AllowPortal");
 
     // Rate Limiting middleware - check rate limits before processing requests
     app.UseMiddleware<RateLimitMiddleware>();

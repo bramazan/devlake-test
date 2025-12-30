@@ -58,6 +58,16 @@ public class HalkbankRequest
     
     [XmlElement("OrderItemList")]
     public List<HalkbankOrderItem>? OrderItemList { get; set; }
+    
+    // 3D Secure fields
+    [XmlElement("PayerSecurityLevel")]
+    public string? PayerSecurityLevel { get; set; } // ECI value from 3D callback
+    
+    [XmlElement("PayerTxnId")]
+    public string? PayerTxnId { get; set; } // XID value from 3D callback
+    
+    [XmlElement("PayerAuthenticationCode")]
+    public string? PayerAuthenticationCode { get; set; } // CAVV value from 3D callback
 }
 
 public class HalkbankAddress
