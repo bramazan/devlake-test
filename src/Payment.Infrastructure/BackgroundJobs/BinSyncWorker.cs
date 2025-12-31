@@ -20,8 +20,23 @@ public class BinSyncWorker : BackgroundService
         _logger.LogInformation("Bin Sync Worker started.");
 
         using var timer = new PeriodicTimer(_period);
-        while (await timer.WaitForNextTickAsync(stoppingToken) && !stoppingToken.IsCancellationRequested)
+        while (true)
         {
+            bool nextTick;
+            try
+            {
+                nextTick = await timer.WaitForNextTickAsync(stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (!nextTick)
+            {
+                return;
+            }
+
             try
             {
                 _logger.LogInformation("Starting BIN Sync...");

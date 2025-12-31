@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Logging;
 using Payment.Application.Interfaces;
 using Payment.Contract.Common;
 using Payment.Infrastructure.Persistence;
@@ -11,11 +12,13 @@ public class BinService : IBinService
 {
     private readonly ApplicationDbContext _context;
     private readonly IDistributedCache _cache;
+    private readonly ILogger<BinService> _logger;
 
-    public BinService(ApplicationDbContext context, IDistributedCache cache)
+    public BinService(ApplicationDbContext context, IDistributedCache cache, ILogger<BinService> logger)
     {
         _context = context;
         _cache = cache;
+        _logger = logger;
     }
 
     public async Task<Result<BinDto>> GetBinInfoAsync(string binCode, CancellationToken cancellationToken = default)
@@ -40,13 +43,23 @@ public class BinService : IBinService
         // 2. Parse BIN to int for range query
         if (!int.TryParse(binCode, out int binNumber))
         {
+            _logger.LogWarning("BIN parse hatası: {BinCode}", binCode);
             return Result<BinDto>.Failure($"Invalid BIN format: {binCode}", "Bin.InvalidFormat", "Validation");
         }
 
-        // 3. Match
+        // 6 haneli BIN için 00 padding uygula
+        int searchNumber = binCode.Length == 6 ? binNumber * 100 : binNumber;
+        _logger.LogInformation("BIN sorgusu başlıyor - binCode: '{BinCode}' (uzunluk: {Length}), orijinal: {BinNumber}, aranacak: {SearchNumber}", binCode, binCode.Length, binNumber, searchNumber);
+
+        // 3. Match (padded ile)
         var bin = await _context.BinCodes
             .AsNoTracking()
-            .FirstOrDefaultAsync(b => binNumber >= b.BinMin && binNumber <= b.BinMax, cancellationToken);
+            .FirstOrDefaultAsync(b => searchNumber >= b.BinMin && searchNumber <= b.BinMax, cancellationToken);
+
+        if (bin == null)
+        {
+            _logger.LogWarning("Direkt BIN sorgusu başarısız - searchNumber: {SearchNumber}, örnek aralık: 51015200-51015299", searchNumber);
+        }
 
         // 4. If not found and input is 8-digit, try 6-digit prefix
         if (bin == null && binCode.Length == 8)
@@ -54,9 +67,11 @@ public class BinService : IBinService
             var bin6Str = binCode.Substring(0, 6);
             if (int.TryParse(bin6Str, out int bin6Number))
             {
+                int fallbackSearchNumber = bin6Number * 100;
+                _logger.LogInformation("8 haneli fallback - padded 6 prefix: {FallbackSearchNumber}", fallbackSearchNumber);
                 bin = await _context.BinCodes
                    .AsNoTracking()
-                   .FirstOrDefaultAsync(b => bin6Number >= b.BinMin && bin6Number <= b.BinMax, cancellationToken);
+                   .FirstOrDefaultAsync(b => fallbackSearchNumber >= b.BinMin && fallbackSearchNumber <= b.BinMax, cancellationToken);
             }
         }
 
