@@ -17,5 +17,6 @@ public class ThreeDSecureInitResponse
 public enum ThreeDSecureMethod
 {
     Redirect,  // URL'e yönlendirme
-    Post       // HTML form POST
+    Post,      // HTML form POST
+    Html       // Raw HTML content
 }

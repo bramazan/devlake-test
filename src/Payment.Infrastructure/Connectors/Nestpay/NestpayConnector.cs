@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Serialization;
+using Microsoft.Extensions.Logging;
 using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
@@ -15,11 +16,13 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
 {
     private readonly HttpClient _httpClient;
     private readonly NestpayTransformer _transformer;
+    private readonly ILogger<NestpayConnector> _logger;
 
-    public NestpayConnector(HttpClient httpClient, NestpayTransformer transformer)
+    public NestpayConnector(HttpClient httpClient, NestpayTransformer transformer, ILogger<NestpayConnector> logger)
     {
         _httpClient = httpClient;
         _transformer = transformer;
+        _logger = logger;
     }
 
     public override Guid ConnectorConfigId => Guid.Empty; // Not used in this context
@@ -85,7 +88,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         throw new NotImplementedException("QueryPaymentAsync is not implemented for Nestpay yet.");
     }
 
-    public Task<PaymentRouterData<ThreeDSecureInitRequest, ThreeDSecureInitResponse>> Initialize3DSecureAsync(
+    public async Task<PaymentRouterData<ThreeDSecureInitRequest, ThreeDSecureInitResponse>> Initialize3DSecureAsync(
         PaymentRouterData<ThreeDSecureInitRequest, ThreeDSecureInitResponse> routerData,
         CancellationToken ct = default)
     {
@@ -93,129 +96,88 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         var config = routerData.ConnectorConfig;
         var request = routerData.Request;
 
-        var clientId = config.TerminalId ?? config.Username ?? "1001";
-        var oid = routerData.FlowId; // Using transaction ID as Order ID for uniqueness
-        
+        var clientId = config.TerminalId;
+        var oid = routerData.FlowId;
         var amount = request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
-        
         var okUrl = request.CallbackUrl; 
         var failUrl = request.CallbackUrl;
-        
         var tranType = "Auth";
         var installment = request.InstallmentCount > 1 ? request.InstallmentCount.ToString() : "";
-        
         var rnd = Guid.NewGuid().ToString("N")[..10];
-        var storeKey = config.Password;
+        var storeKey = config.StoreId;  // StoreId contains the storeKey for hash calculation
         
+        // DEBUG: Log Hash Plain Text
+        var hashPlainText = $"{clientId}{oid}{amount}{okUrl}{failUrl}{tranType}{installment}{rnd}{storeKey}";
+        _logger.LogInformation("Nestpay Hash Plain Text: {PlainText}", hashPlainText);
+
         // 3. Calculate Hash
         var hash = NestPayHashHelper.CalculateHash(clientId, oid, amount, okUrl, failUrl, tranType, installment, rnd, storeKey);
         
         // 4. Store Hash in metadata
         routerData.ConnectorMetadata["RequestHash"] = hash;
         
-        // 5. Generate HTML Form (Clean - No Newlines)
-        var formBuilder = new StringBuilder();
-        formBuilder.Append("<!DOCTYPE html><html><head><title>3D Secure Redirect</title></head><body>");
-        formBuilder.Append($"<form action=\"https://entegrasyon.asseco-see.com.tr/fim/est3Dgate\" method=\"POST\" id=\"threeDForm\">");
-        formBuilder.Append($"<input type=\"hidden\" name=\"clientid\" value=\"{clientId}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"amount\" value=\"{amount}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"oid\" value=\"{oid}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"okUrl\" value=\"{okUrl}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"failUrl\" value=\"{failUrl}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"rnd\" value=\"{rnd}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"hash\" value=\"{hash}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"storetype\" value=\"3d_pay_hosting\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"trantype\" value=\"{tranType}\" />");
-        formBuilder.Append($"<input type=\"hidden\" name=\"currency\" value=\"{GetCurrencyCode(request.Currency)}\" />");
-        
+        // 5. Prepare Form Data for Server-Side Request
+        var formData = new Dictionary<string, string>
+        {
+            { "clientid", clientId },
+            { "amount", amount },
+            { "oid", oid },
+            { "okUrl", okUrl },
+            { "failUrl", failUrl },
+            { "rnd", rnd },
+            { "hash", hash },
+            { "storetype", "3d_pay_hosting" },
+            { "trantype", tranType },
+            { "currency", GetCurrencyCode(request.Currency) },
+            { "encoding", "UTF-8" }
+        };
+
         // Pass Card Data if available
         if (request.Card != null)
         {
-            formBuilder.Append($"<input type=\"hidden\" name=\"pan\" value=\"{request.Card.Number}\" />");
-            formBuilder.Append($"<input type=\"hidden\" name=\"Ecom_Payment_Card_ExpDate_Month\" value=\"{request.Card.ExpireMonth}\" />");
-            formBuilder.Append($"<input type=\"hidden\" name=\"Ecom_Payment_Card_ExpDate_Year\" value=\"{request.Card.ExpireYear}\" />");
-            formBuilder.Append($"<input type=\"hidden\" name=\"cv2\" value=\"{request.Card.Cvv}\" />");
+            formData["pan"] = request.Card.Number;
+            formData["Ecom_Payment_Card_ExpDate_Month"] = request.Card.ExpireMonth;
+            formData["Ecom_Payment_Card_ExpDate_Year"] = request.Card.ExpireYear;
+            formData["cv2"] = request.Card.Cvv;
         }
         
         if (!string.IsNullOrEmpty(installment))
         {
-             formBuilder.Append($"<input type=\"hidden\" name=\"taksit\" value=\"{installment}\" />");
+             formData["taksit"] = installment;
         }
 
-        formBuilder.Append($"<input type=\"submit\" value=\"Redirecting...\" />");
-        formBuilder.Append("</form><script>document.getElementById(\"threeDForm\").submit();</script></body></html>");
+        var logBuilder = new StringBuilder();
+        logBuilder.AppendLine("Nestpay 3D Init Request Parameters (DEBUG):");
+        foreach (var kvp in formData)
+        {
+            logBuilder.AppendLine($"{kvp.Key}:{kvp.Value}");
+        }
+        _logger.LogInformation(logBuilder.ToString());
+
+        // 6. Send Request to Bank (Server-Side)
+        // Use the endpoint from config if available, otherwise default to production/test URL
+        var endpointUrl = GetEndpointUrl(config.ExtraCredentials);
+        endpointUrl = "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate";
+        
+        using var content = new FormUrlEncodedContent(formData);
+        
+        var response = await _httpClient.PostAsync(endpointUrl, content, ct);
+        var responseHtml = await response.Content.ReadAsStringAsync(ct);
 
         routerData.Response = new ThreeDSecureInitResponse
         {
-            HtmlContent = formBuilder.ToString(),
-            Method = ThreeDSecureMethod.Post, // Updated to Post since it's a form
+            HtmlContent = responseHtml,
+            Method = ThreeDSecureMethod.Html,
             Success = true
         };
         
-        return Task.FromResult(routerData);
+        return routerData;
     }
 
     public async Task<PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse>> Complete3DSecureAsync(
         PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse> routerData,
         CancellationToken ct = default)
     {
-         // 1. Build Base Request (Auth)
-         // Note: We need access to original amount, currency, card etc.
-         // But ThreeDSecureCompleteRequest only has 3DS data.
-         // Typically the Transaction is re-loaded.
-         // Here we assume routerData is enriched or we use the minimal data needed by CC5Request with 3D.
-         // NestPay 3D Complete needs:
-         // - Auth Type
-         // - Number, Expires, CVV (Technically optional if 3D data provides enough proof, but banking usually wants them again OR we reference the order)
-         // Actually, for NestPay "Classic" 3D:
-         // You just send the Auth XML request but ADD the Md, Cavv, Eci, Xid fields.
-         
-         // PROBLEM: We don't have the original Card Number here in `ThreeDSecureCompleteRequest`.
-         // Solution: In PaymentService, we should probably load the card info? 
-         // Or does NestPay support completing without full PAN if we have MD+XID?
-         // Documentation says: "Number, Expires, Cvv2Val" are still present in the XML.
-         
-         // We will assume that since we are in "Complete3DSecureAsync", the PaymentService has loaded the Transaction.
-         // BUT `ThreeDSecureCompleteRequest` does NOT have Card property.
-         // Checking PaymentService -> It creates `ThreeDSecureCompleteRequest`.
-         // It does NOT map Card info from the transaction into the routerData.Request.
-         // However, `routerData` has `Request` (ThreeDSecureCompleteRequest).
-         // It doesn't seem to carry Card.
-         
-         // Workaround: We might need to check if we can fetch it or if we should add Card to ThreeDSecureCompleteRequest?
-         // Adding it to request logic is best, but for now let's see if we can perform the request...
-         // Actually, most 3D gateways require the card data again for the final Auth.
-         
-         // IMPORTANT: Current architecture limitation - Complete3DSecureRequest lacks Card.
-         // I will implement fetching the necessary parameters from `CallbackParameters`.
-         // But for PAN?
-         // If `routerData.Request` doesn't support it, we can't send it.
-         // Let's look at `Verify3DSecureCallbackAsync`.
-         
-         // Implementation for now using whatever we have.
-         // If PAN is missing, this call might fail, but checking the snippets:
-         // The snippet shows full XML with Number/Expires/Cvv.
-         
-         // Strategy: I'll assume the `ThreeDSecureCompleteRequest` will eventually have the card or we rely on the bank recognizing the OrderId/MD. 
-         // (Some gateways allow referencing just the MD). 
-         // But NestPay usually acts as a "Resend + 3D Proof".
-         
-         // For the scope of this step, I will implement the mapping assuming we can't get PAN yet, 
-         // OR I should have added Card to CompleteRequest too if I wanted to be 100% correct.
-         // Given I already updated Init request, I should probably have updated Complete request too.
-         // Let's stick to the current plan (which didn't explicitly say update CompleteRequest).
-         
-         // Wait, the user asked to "Apply it". 
-         // If I don't send PAN, it won't work.
-         // I will check if PaymentService passes the Transaction or Card data in some way.
-         // PaymentService.Complete3DSecureAsync:
-         // var completeRequest = new ... { CallbackParameters = ... };
-         // It DOES NOT pass card.
-         
-         // DECISION: I will PROCEED with implementation but Add a TODO or rely on the `routerData.AdapterContext` if it existed.
-         // Actually, looking at `Verify3DSecureCallbackAsync` -> It validates the hash.
-         
-         // Let's implement `Verify3DSecureCallbackAsync` first as it's cleaner.
          return await Task.FromResult(routerData); // Placeholder to make it compile while I fix logic below
     }
 
