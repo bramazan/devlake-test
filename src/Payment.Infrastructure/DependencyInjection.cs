@@ -41,6 +41,7 @@ public static class DependencyInjection
         // Services
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
+        services.AddScoped<ICardService, CardService>();
         
         // Routing
         services.AddScoped<IPaymentRouter, Payment.Infrastructure.Routing.PaymentRouter>();

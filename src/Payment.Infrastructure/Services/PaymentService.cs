@@ -31,6 +31,7 @@ public class PaymentService : IPaymentService
     private readonly ISplitCalculator _splitCalculator;
     private readonly ILogger<PaymentService> _logger;
     private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _memoryCache;
+    private readonly ICardService _cardService;
 
     public PaymentService(
         IPaymentRouter paymentRouter,
@@ -41,7 +42,8 @@ public class PaymentService : IPaymentService
         IAppDbContext dbContext,
         ISplitCalculator splitCalculator,
         ILogger<PaymentService> logger,
-        Microsoft.Extensions.Caching.Memory.IMemoryCache memoryCache)
+        Microsoft.Extensions.Caching.Memory.IMemoryCache memoryCache,
+        ICardService cardService)
     {
         _paymentRouter = paymentRouter;
         _connectorRouter = connectorRouter;
@@ -52,6 +54,7 @@ public class PaymentService : IPaymentService
         _splitCalculator = splitCalculator;
         _logger = logger;
         _memoryCache = memoryCache;
+        _cardService = cardService;
     }
 
     public async Task<Result<ContractV1.PaymentResponse>> ProcessPaymentAsync(ContractV1.PaymentContractRequest request, CancellationToken ct = default)
@@ -72,10 +75,25 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.MerchantNotFound, "Merchant not found or inactive", ErrorCategories.Validation);
             }
 
-            // 2. Compute Card Data (Early for Routing)
+            // 2. Get or Create Card (Centralized Logic)
             var pan = request.Card?.Number ?? "";
+            
+            short.TryParse(request.Card?.ExpireMonth, out var expMonth);
+            short.TryParse(request.Card?.ExpireYear, out var expYear);
+
+            var cardEntity = await _cardService.CreateCardInstanceAsync(
+                pan,
+                request.Card?.HolderName ?? "",
+                expMonth,
+                expYear,
+                request.Buyer?.Id != null && Guid.TryParse(request.Buyer.Id, out var buyerId) ? buyerId : null,
+                ct
+            );
+            
+            await _cardService.SaveCardAsync(cardEntity, ct);
+            
             var maskedPan = pan.Length > 10 
-                ? $"{pan[..6]}******{pan[^4..]}" 
+                ? $"{pan[..6]}******{cardEntity.Last4}" 
                 : pan;
 
             // 3. Routing (Select Connector)
@@ -129,15 +147,6 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found for the selected route", ErrorCategories.SystemError);
             }
 
-            // 4. Compute Card Data (Card Brand)
-            var cardBrand = "Unknown";
-            if (pan.StartsWith("4")) cardBrand = "Visa";
-            else if (pan.StartsWith("5")) cardBrand = "MasterCard";
-            else if (pan.StartsWith("3")) cardBrand = "Amex";
-            else if (pan.StartsWith("9")) cardBrand = "Troy";
-
-            var cardHolderName = request.Card?.HolderName ?? "";
-
             // 4. Create Transaction Entity (Initial State)
             var transaction = new Transaction(
                 merchantId: merchant.Id,
@@ -152,8 +161,8 @@ public class PaymentService : IPaymentService
                 externalId: request.ExternalId,
                 bankCode: connectorConfig.Connector?.Bank?.Code,
                 maskedCardNumber: maskedPan,
-                cardBrand: Enum.TryParse<CardBrand>(cardBrand, true, out var parsedCardBrand) ? parsedCardBrand : CardBrand.Other,
-                cardHolderName: cardHolderName,
+                cardBrand: cardEntity.CardBrand ?? CardBrand.Other,
+                cardHolderName: cardEntity.HolderName ?? "",
                 description: request.Description
             );
 
@@ -381,10 +390,6 @@ public class PaymentService : IPaymentService
             // 9. Return Response - populate all fields for enterprise API quality
             if (resultData.Response != null)
             {
-                // Extract BIN and last 4 digits
-                var binNumber = pan.Length >= 6 ? pan[..6] : null;
-                var last4 = pan.Length >= 4 ? pan[^4..] : null;
-                
                 var contractResponse = new ContractV1.PaymentResponse
                 {
                     IsSuccess = resultData.Response.IsSuccess,
@@ -400,11 +405,11 @@ public class PaymentService : IPaymentService
                     Card = new ContractV1.CardResponseInfo
                     {
                         MaskedNumber = maskedPan,
-                        BinNumber = binNumber,
-                        LastFourDigits = last4,
-                        Type = "CREDIT", // TODO: Lookup from BIN table
-                        Association = cardBrand,
-                        Brand = cardBrand
+                        BinNumber = cardEntity.BinNumber.ToString(),
+                        LastFourDigits = cardEntity.Last4,
+                        Type = cardEntity.CardType?.ToString() ?? "UNKNOWN",
+                        Association = cardEntity.CardAssociation?.ToString(),
+                        Brand = cardEntity.CardBrand?.ToString()
                     },
                     Timestamp = DateTime.UtcNow
                 };
@@ -689,12 +694,22 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.InitThreeDSecureResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found for the selected route", ErrorCategories.SystemError);
             }
 
-             // 3. Create Transaction Entity (Initial State)
-            var cardBrand = "Unknown";
-            if (pan.StartsWith("4")) cardBrand = "Visa";
-            else if (pan.StartsWith("5")) cardBrand = "MasterCard";
+             // 3. Get or Create Card
+            short.TryParse(request.Card?.ExpireMonth, out var expMonth);
+            short.TryParse(request.Card?.ExpireYear, out var expYear);
+
+            var cardEntity = await _cardService.CreateCardInstanceAsync(
+                pan,
+                request.Card?.HolderName ?? "",
+                expMonth,
+                expYear,
+                request.Buyer?.Id != null && Guid.TryParse(request.Buyer.Id, out var buyerId) ? buyerId : null,
+                ct
+            );
             
-            var maskedPan = pan.Length > 10 ? $"{pan[..6]}******{pan[^4..]}" : pan;
+            await _cardService.SaveCardAsync(cardEntity, ct);
+
+            var maskedPan = pan.Length > 10 ? $"{pan[..6]}******{cardEntity.Last4}" : pan;
 
             // Notice: is3DSecure: true
             var transaction = new Transaction(
@@ -710,8 +725,8 @@ public class PaymentService : IPaymentService
                 externalId: request.ExternalId,
                 bankCode: connectorConfig.Connector?.Bank?.Code,
                 maskedCardNumber: maskedPan,
-                cardBrand: Enum.TryParse<CardBrand>(cardBrand, true, out var parsedCardBrand) ? parsedCardBrand : CardBrand.Other,
-                cardHolderName: request.Card?.HolderName ?? "",
+                cardBrand: cardEntity.CardBrand ?? CardBrand.Other,
+                cardHolderName: cardEntity.HolderName ?? "",
                 description: request.Description
             );
             

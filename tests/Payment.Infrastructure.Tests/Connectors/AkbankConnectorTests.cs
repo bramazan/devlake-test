@@ -27,7 +27,7 @@ public class AkbankConnectorTests
     public async Task ProcessCaptureAsync_Success_ReturnsValidResponse()
     {
         // Arrange
-        var responseJson = "{"approved":"1","respCode":"00","hostLogKey":"AKB123456","respText":"Approved"}";
+        var responseJson = "{\"approved\":\"1\",\"respCode\":\"00\",\"hostLogKey\":\"AKB123456\",\"respText\":\"Approved\"}";
 
         _mockHttpMessageHandler.Protected()
             .Setup<Task<HttpResponseMessage>>(
@@ -56,7 +56,7 @@ public class AkbankConnectorTests
     public async Task ProcessCaptureAsync_InsufficientFunds_ReturnsError()
     {
         // Arrange
-        var responseJson = "{"approved":"0","respCode":"51","respText":"Yetersiz bakiye"}";
+        var responseJson = "{\"approved\":\"0\",\"respCode\":\"51\",\"respText\":\"Yetersiz bakiye\"}";
 
         _mockHttpMessageHandler.Protected()
             .Setup<Task<HttpResponseMessage>>(
@@ -86,7 +86,7 @@ public class AkbankConnectorTests
     public async Task ProcessCaptureAsync_SystemError_ReturnsError()
     {
         // Arrange
-        var responseJson = "{"approved":"0","respCode":"99","respText":"System error occurred"}";
+        var responseJson = "{\"approved\":\"0\",\"respCode\":\"99\",\"respText\":\"System error occurred\"}";
 
         _mockHttpMessageHandler.Protected()
             .Setup<Task<HttpResponseMessage>>(
@@ -119,7 +119,7 @@ public class AkbankConnectorTests
     public async Task ProcessCaptureAsync_DifferentCurrencies_SendsCorrectCurrency(string currency)
     {
         // Arrange
-        var responseJson = "{"approved":"1","respCode":"00","hostLogKey":"AKB123"}";
+        var responseJson = "{\"approved\":\"1\",\"respCode\":\"00\",\"hostLogKey\":\"AKB123\"}";
 
         HttpRequestMessage? capturedRequest = null;
         _mockHttpMessageHandler.Protected()

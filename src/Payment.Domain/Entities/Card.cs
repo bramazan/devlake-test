@@ -7,7 +7,7 @@ namespace Payment.Domain.Entities;
 /// Tokenized/saved cards for returning customers.
 /// Belongs to buyer, not merchant (PF model).
 /// </summary>
-public class Card : BaseEntity
+public class Card : BaseEntity, IAggregateRoot
 {
     public Guid? BuyerId { get; private set; }
     
