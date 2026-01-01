@@ -25,7 +25,7 @@ public class PaymentsController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(PaymentResponse), 200)]
     [ProducesResponseType(typeof(PaymentResponse), 400)]
-    public async Task<IActionResult> CreatePayment([FromBody] PaymentRequest request, CancellationToken ct)
+    public async Task<IActionResult> CreatePayment([FromBody] PaymentContractRequest request, CancellationToken ct)
     {
         var command = new CreatePaymentCommand(request);
         var result = await _mediator.Send(command, ct);

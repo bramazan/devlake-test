@@ -16,7 +16,7 @@ public class NestpayTransformer : IConnectorTransformer<CC5Request, CC5Response>
             Password = config.Password, // NestPay API password
             ClientId = config.TerminalId, // NestPay terminal/merchant ID
             Type = "Auth", // Default to Auth
-            OrderId = request.Order?.Id ?? request.TransactionId,
+            OrderId = request.TransactionId,
             Total = request.Amount.Amount.ToString("F2", CultureInfo.InvariantCulture), // Format amount
             Currency = MapCurrency(request.Amount.Currency),
             Number = request.Card.Number,

@@ -355,8 +355,7 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnName("bin_min");
 
                     b.Property<string>("CardAssociation")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasColumnType("text")
                         .HasColumnName("card_association");
 
                     b.Property<string>("CardBrand")
@@ -365,8 +364,7 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnName("card_brand");
 
                     b.Property<string>("CardType")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasColumnType("text")
                         .HasColumnName("card_type");
 
                     b.Property<DateTime>("CreatedAt")
@@ -1132,6 +1130,11 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("bank_code");
 
+                    b.Property<string>("BasketId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("basket_id");
+
                     b.Property<Guid?>("BuyerId")
                         .HasColumnType("uuid")
                         .HasColumnName("buyer_id");
@@ -1212,12 +1215,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("operation_type");
 
-                    b.Property<string>("OrderId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("order_id");
-
                     b.Property<string>("PaymentType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1240,6 +1237,9 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.HasIndex("BankCode")
                         .HasDatabaseName("ix_transactions_bank_code");
 
+                    b.HasIndex("BasketId")
+                        .HasDatabaseName("ix_transactions_basket_id");
+
                     b.HasIndex("CardId")
                         .HasDatabaseName("ix_transactions_card_id");
 
@@ -1251,10 +1251,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MerchantId")
                         .HasDatabaseName("ix_transactions_merchant_id");
-
-                    b.HasIndex("OrderId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_transactions_order_id");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_transactions_status");
@@ -1328,6 +1324,10 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("provider_transaction_id");
+
+                    b.Property<string>("RequestHash")
+                        .HasColumnType("text")
+                        .HasColumnName("request_hash");
 
                     b.Property<string>("SecureType")
                         .HasMaxLength(20)

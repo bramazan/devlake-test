@@ -6,9 +6,9 @@ namespace Payment.Application.Features.Payments.Commands.CreatePayment;
 
 public class CreatePaymentCommand : IRequest<Result<PaymentResponse>>
 {
-    public PaymentRequest PaymentRequest { get; set; }
+    public PaymentContractRequest PaymentRequest { get; set; }
 
-    public CreatePaymentCommand(PaymentRequest paymentRequest)
+    public CreatePaymentCommand(PaymentContractRequest paymentRequest)
     {
         PaymentRequest = paymentRequest;
     }

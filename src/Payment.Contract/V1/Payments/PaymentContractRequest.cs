@@ -2,7 +2,7 @@ using Payment.Domain.ValueObjects;
 
 namespace Payment.Contract.V1.Payments;
 
-public class PaymentRequest
+public class PaymentContractRequest
 {
     public string MerchantId { get; set; } = string.Empty;
     

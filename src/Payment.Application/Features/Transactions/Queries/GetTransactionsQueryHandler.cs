@@ -54,9 +54,9 @@ public class GetTransactionsQueryHandler : IRequestHandler<GetTransactionsQuery,
             query = query.Where(t => t.Amount <= request.MaxAmount.Value);
         }
 
-        if (!string.IsNullOrEmpty(request.OrderId))
+        if (!string.IsNullOrEmpty(request.BasketId))
         {
-            query = query.Where(t => t.OrderId == request.OrderId);
+            query = query.Where(t => t.BasketId == request.BasketId);
         }
 
         // Sorting (Default: CreatedAt Desc)
@@ -79,7 +79,7 @@ public class GetTransactionsQueryHandler : IRequestHandler<GetTransactionsQuery,
                 Id = t.Id,
                 MerchantId = t.MerchantId,
                 MerchantName = t.Merchant.Name, // Assuming navigation property exists
-                OrderId = t.OrderId,
+                BasketId = t.BasketId,
                 Amount = t.Amount,
                 Currency = t.Currency,
                 Status = t.Status,

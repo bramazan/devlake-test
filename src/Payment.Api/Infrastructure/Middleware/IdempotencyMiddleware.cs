@@ -2,9 +2,11 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Distributed;
 using StackExchange.Redis;
+using Payment.Contract.Common;
 
 namespace Payment.Api.Infrastructure.Middleware;
 
@@ -31,16 +33,20 @@ public class IdempotencyMiddleware
             return;
         }
 
+        var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
+
         if (!context.Request.Headers.TryGetValue(IdempotencyHeader, out var idempotencyKey) || string.IsNullOrWhiteSpace(idempotencyKey))
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            await context.Response.WriteAsJsonAsync(new ProblemDetails
-            {
-                Type = "VALIDATION_ERROR",
-                Title = "Idempotency Key Missing",
-                Status = StatusCodes.Status400BadRequest,
-                Detail = "X-Idempotency-Key header is required for this operation."
-            });
+            await context.Response.WriteAsJsonAsync(new PaymentErrorResponse(
+                Type: "VALIDATION_ERROR",
+                Code: "IDEMPOTENCY_KEY_MISSING",
+                Title: "Idempotency Key Missing",
+                Status: StatusCodes.Status400BadRequest,
+                Detail: "X-Idempotency-Key header is required for this operation.",
+                Instance: context.Request.Path,
+                TraceId: traceId
+            ));
             return;
         }
 
@@ -73,26 +79,30 @@ public class IdempotencyMiddleware
             {
                 _logger.LogWarning("Idempotency key {IdempotencyKey} reused with different request body", idempotencyKey);
                 context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
-                await context.Response.WriteAsJsonAsync(new ProblemDetails
-                {
-                    Type = "IDEMPOTENCY_KEY_REUSE",
-                    Title = "Idempotency Key Already Used",
-                    Status = StatusCodes.Status422UnprocessableEntity,
-                    Detail = "This idempotency key has been used with a different request. Please use a new idempotency key for different requests."
-                });
+                await context.Response.WriteAsJsonAsync(new PaymentErrorResponse(
+                    Type: "IDEMPOTENCY_KEY_REUSE",
+                    Code: "IDEMPOTENCY_MISMATCH",
+                    Title: "Idempotency Key Already Used",
+                    Status: StatusCodes.Status422UnprocessableEntity,
+                    Detail: "This idempotency key has been used with a different request. Please use a new idempotency key for different requests.",
+                    Instance: context.Request.Path,
+                    TraceId: traceId
+                ));
                 return;
             }
 
             if (record.Status == "PROCESSING")
             {
                 context.Response.StatusCode = StatusCodes.Status409Conflict;
-                await context.Response.WriteAsJsonAsync(new ProblemDetails
-                {
-                    Type = "IDEMPOTENCY_CONFLICT",
-                    Title = "Operation In Progress",
-                    Status = StatusCodes.Status409Conflict,
-                    Detail = "This operation is currently being processed."
-                });
+                await context.Response.WriteAsJsonAsync(new PaymentErrorResponse(
+                    Type: "IDEMPOTENCY_CONFLICT",
+                    Code: "OPERATION_IN_PROGRESS",
+                    Title: "Operation In Progress",
+                    Status: StatusCodes.Status409Conflict,
+                    Detail: "This operation is currently being processed.",
+                    Instance: context.Request.Path,
+                    TraceId: traceId
+                ));
                 return;
             }
 
@@ -138,25 +148,29 @@ public class IdempotencyMiddleware
                 if (existingRecord != null && !string.IsNullOrEmpty(existingRecord.RequestHash) && existingRecord.RequestHash != requestHash)
                 {
                     context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
-                    await context.Response.WriteAsJsonAsync(new ProblemDetails
-                    {
-                        Type = "IDEMPOTENCY_KEY_REUSE",
-                        Title = "Idempotency Key Already Used",
-                        Status = StatusCodes.Status422UnprocessableEntity,
-                        Detail = "This idempotency key has been used with a different request. Please use a new idempotency key for different requests."
-                    });
+                    await context.Response.WriteAsJsonAsync(new PaymentErrorResponse(
+                        Type: "IDEMPOTENCY_KEY_REUSE",
+                        Code: "IDEMPOTENCY_MISMATCH",
+                        Title: "Idempotency Key Already Used",
+                        Status: StatusCodes.Status422UnprocessableEntity,
+                        Detail: "This idempotency key has been used with a different request. Please use a new idempotency key for different requests.",
+                        Instance: context.Request.Path,
+                        TraceId: traceId
+                    ));
                     return;
                 }
             }
             
             context.Response.StatusCode = StatusCodes.Status409Conflict;
-             await context.Response.WriteAsJsonAsync(new ProblemDetails
-            {
-                Type = "IDEMPOTENCY_CONFLICT",
-                Title = "Operation In Progress",
-                Status = StatusCodes.Status409Conflict,
-                Detail = "This operation was just started by another request."
-            });
+             await context.Response.WriteAsJsonAsync(new PaymentErrorResponse(
+                Type: "IDEMPOTENCY_CONFLICT",
+                Code: "OPERATION_IN_PROGRESS",
+                Title: "Operation In Progress",
+                Status: StatusCodes.Status409Conflict,
+                Detail: "This operation was just started by another request.",
+                Instance: context.Request.Path,
+                TraceId: traceId
+            ));
             return;
         }
 

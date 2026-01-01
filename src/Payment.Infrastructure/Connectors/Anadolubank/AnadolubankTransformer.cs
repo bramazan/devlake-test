@@ -22,7 +22,7 @@ public class AnadolubankTransformer : IConnectorTransformer<AnadolubankRequest, 
             },
             Order = new AnadolubankOrder
             {
-                OrderId = request.Order?.Id ?? request.TransactionId,
+                OrderId = request.BasketId ?? request.TransactionId,
                 TransId = request.TransactionId,
                 GroupId = "", 
                 Currency = MapCurrency(request.Amount.Currency),
@@ -59,7 +59,7 @@ public class AnadolubankTransformer : IConnectorTransformer<AnadolubankRequest, 
         {
             IsSuccess = isSuccess,
             TransactionId = originalRequest.TransactionId,
-            PaymentId = originalRequest.Order?.Id ?? response.TransId,
+            PaymentId = originalRequest.BasketId ?? response.TransId,
             ConnectorPaymentId = response.TransId,
             AuthCode = response.AuthCode,
             HostReference = response.HostRefNum,

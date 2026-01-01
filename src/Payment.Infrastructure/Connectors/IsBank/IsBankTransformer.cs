@@ -22,7 +22,7 @@ public class IsBankTransformer : IConnectorTransformer<IsBankRequest, IsBankResp
             },
             Order = new IsBankOrder
             {
-                OrderId = request.Order?.Id ?? request.TransactionId,
+                OrderId = request.BasketId ?? request.TransactionId,
                 TransId = request.TransactionId,
                 GroupId = "",
                 Currency = MapCurrency(request.Amount.Currency),

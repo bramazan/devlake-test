@@ -12,7 +12,7 @@ public class Transaction : BaseEntity, IAggregateRoot
     public Guid? CardId { get; internal set; }
     
     // Business Fields
-    public string OrderId { get; private set; } = string.Empty;
+    public string? BasketId { get; internal set; }
     public string? ExternalId { get; internal set; }
     public string? Description { get; internal set; }  // Transaction description (shown on bank statement)
     public decimal Amount { get; internal set; }          // DECIMAL(19,4)
@@ -56,7 +56,6 @@ public class Transaction : BaseEntity, IAggregateRoot
     public Transaction(
         Guid merchantId,
         Guid connectorConfigId,
-        string orderId,
         decimal amount,
         string currency,
         OperationType operationType,
@@ -69,11 +68,11 @@ public class Transaction : BaseEntity, IAggregateRoot
         Guid? cardId = null,
         string maskedCardNumber = "",
         CardBrand cardBrand = default,
-        string cardHolderName = "")
+        string cardHolderName = "",
+        string? basketId = null)
     {
         MerchantId = merchantId;
         ConnectorConfigId = connectorConfigId;
-        OrderId = orderId;
         Amount = amount;
         Currency = currency;
         OperationType = operationType;
@@ -87,6 +86,7 @@ public class Transaction : BaseEntity, IAggregateRoot
         MaskedCardNumber = maskedCardNumber;
         CardBrand = cardBrand;
         CardHolderName = cardHolderName;
+        BasketId = basketId;
         Status = TransactionStatus.Created;
     }
     

@@ -13,7 +13,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.HasKey(t => t.Id);
         
         // Properties - Monetary values with DECIMAL(19,4)
-        builder.Property(t => t.OrderId).HasMaxLength(100).IsRequired();
+        builder.Property(t => t.BasketId).HasMaxLength(100);
         builder.Property(t => t.ExternalId).HasMaxLength(100);
         builder.Property(t => t.Description).HasMaxLength(255);
         builder.Property(t => t.Amount).HasPrecision(19, 4);
@@ -81,7 +81,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         
         // Indexes
         builder.HasIndex(t => t.MerchantId);
-        builder.HasIndex(t => t.OrderId).IsUnique();
+        builder.HasIndex(t => t.BasketId);
         builder.HasIndex(t => t.ExternalId);
         builder.HasIndex(t => t.Status);
         builder.HasIndex(t => t.CreatedAt);

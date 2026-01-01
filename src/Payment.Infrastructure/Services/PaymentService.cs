@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -53,7 +54,7 @@ public class PaymentService : IPaymentService
         _memoryCache = memoryCache;
     }
 
-    public async Task<Result<ContractV1.PaymentResponse>> ProcessPaymentAsync(ContractV1.PaymentRequest request, CancellationToken ct = default)
+    public async Task<Result<ContractV1.PaymentResponse>> ProcessPaymentAsync(ContractV1.PaymentContractRequest request, CancellationToken ct = default)
     {
         try
         {
@@ -141,7 +142,7 @@ public class PaymentService : IPaymentService
             var transaction = new Transaction(
                 merchantId: merchant.Id,
                 connectorConfigId: connectorConfig.Id,
-                orderId: request.BasketId ?? Guid.NewGuid().ToString(),
+                basketId: request.BasketId,
                 amount: request.Amount.Amount,
                 currency: request.Amount.Currency,
                 operationType: OperationType.Sale,
@@ -218,6 +219,9 @@ public class PaymentService : IPaymentService
                 }
             }
 
+            _logger.LogInformation("Saving new Transaction: Id={Id}, MerchantId={MerchantId}, Amount={Amount}, Currency={Currency}, Installment={Installment}", 
+                transaction.Id, transaction.MerchantId, transaction.Amount, transaction.Currency, transaction.InstallmentCount);
+
             await _transactionRepository.AddAsync(transaction, ct);
             await _dbContext.SaveChangesAsync(ct);
 
@@ -266,18 +270,13 @@ public class PaymentService : IPaymentService
                 ExternalId = request.ExternalId,
                 BasketId = request.BasketId,
                 Description = request.Description,
-                Order = request.BasketItems?.Any() == true ? new DomainModel.OrderInfo
+                BasketItems = request.BasketItems?.Select(i => new DomainModel.BasketItemInfo
                 {
-                    Id = request.BasketId,
-                    Description = request.Description, // Fallback description
-                    Items = request.BasketItems.Select(i => new DomainModel.OrderItem
-                    {
-                        Id = i.Id,
-                        Name = i.Name,
-                        Quantity = i.Quantity,
-                        Price = new Domain.ValueObjects.Money(i.Price, request.Amount.Currency)
-                    }).ToList()
-                } : null,
+                    Id = i.Id,
+                    Name = i.Name,
+                    Quantity = i.Quantity,
+                    Price = new Domain.ValueObjects.Money(i.Price, request.Amount.Currency)
+                }).ToList(),
                 Metadata = request.Metadata
             };
 
@@ -328,7 +327,18 @@ public class PaymentService : IPaymentService
                 // Store raw provider response for debugging/compliance
                 if (!string.IsNullOrEmpty(resultData.Response.RawResponse))
                 {
-                    transactionDetails.SetProviderRawResponse(resultData.Response.RawResponse);
+                    // Ensure it's valid JSON, otherwise wrap it
+                    string safeRawResponse;
+                    try 
+                    {
+                        using var doc = JsonDocument.Parse(resultData.Response.RawResponse);
+                        safeRawResponse = resultData.Response.RawResponse;
+                    }
+                    catch
+                    {
+                        safeRawResponse = JsonSerializer.Serialize(new { Raw = resultData.Response.RawResponse });
+                    }
+                    transactionDetails.SetProviderRawResponse(safeRawResponse);
                 }
                 
                 // Store error info if failed
@@ -350,7 +360,23 @@ public class PaymentService : IPaymentService
             _dbContext.TransactionDetails.Add(transactionDetails);
             
             _transactionRepository.Update(transaction);
-            await _dbContext.SaveChangesAsync(ct);
+
+            _logger.LogInformation("Saving TransactionDetails: TransactionId={TransactionId}, IP={Ip}, ProviderTxId={ProviderTxId}", 
+                transaction.Id, transactionDetails.IpAddress, transactionDetails.ProviderTransactionId);
+
+            try
+            {
+                await _dbContext.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException dbEx)
+            {
+                var baseEx = dbEx.GetBaseException();
+                _logger.LogError(dbEx, "Database update failed for TransactionDetails. TransactionId: {TransactionId}. Error: {Error}. Entries: {Entries}", 
+                    transaction.Id,
+                    baseEx.Message,
+                    string.Join(", ", dbEx.Entries.Select(e => e.ToString())));
+                throw;
+            }
 
             // 9. Return Response - populate all fields for enterprise API quality
             if (resultData.Response != null)
@@ -364,7 +390,7 @@ public class PaymentService : IPaymentService
                     IsSuccess = resultData.Response.IsSuccess,
                     TransactionId = transaction.Id.ToString(),
                     ExternalId = request.ExternalId,
-                    PaymentId = transaction.OrderId,
+                    PaymentId = transaction.BasketId,
                     ConnectorPaymentId = resultData.Response.ConnectorPaymentId,
                     AuthCode = resultData.Response.AuthCode,
                     HostReference = resultData.Response.HostReference,
@@ -402,9 +428,18 @@ public class PaymentService : IPaymentService
                 return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.PaymentFailed, "No response from connector", ErrorCategories.ConnectorError);
             }
         }
+        catch (DbUpdateException dbEx)
+        {
+            var baseException = dbEx.GetBaseException();
+            _logger.LogError(dbEx, "Database update error in ProcessPaymentAsync. Base Exception: {Message}", baseException.Message);
+            return Result<ContractV1.PaymentResponse>.Failure(
+                ErrorCodes.SystemError, 
+                $"Database Error: {baseException.Message}", 
+                ErrorCategories.SystemError);
+        }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error processing payment. Inner Exception: {InnerMessage}", ex.InnerException?.Message);
+            _logger.LogError(ex, "Error processing payment. Full Exception: {Exception}", ex.ToString());
             return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.SystemError, ex.Message + (ex.InnerException != null ? " Inner: " + ex.InnerException.Message : ""), ErrorCategories.SystemError);
         }
     }
@@ -491,7 +526,7 @@ public class PaymentService : IPaymentService
                 InstallmentCount = transaction.InstallmentCount,
                 CallbackUrl = callbackUrl,
                 CancelUrl = request.CancelUrl ?? callbackUrl,
-                OrderId = transaction.OrderId,
+                OrderId = transaction.BasketId ?? transaction.Id.ToString(),
                 Card = request.Card != null ? new DomainModel.CardInfo 
                 {
                     HolderName = request.Card.HolderName,
@@ -665,7 +700,7 @@ public class PaymentService : IPaymentService
             var transaction = new Transaction(
                 merchantId: merchant.Id,
                 connectorConfigId: connectorConfig.Id,
-                orderId: request.BasketId ?? Guid.NewGuid().ToString(),
+                basketId: request.BasketId,
                 amount: request.Amount.Amount,
                 currency: request.Amount.Currency,
                 operationType: OperationType.Sale,
@@ -799,7 +834,7 @@ public class PaymentService : IPaymentService
             // Since ThreeDSessionId was removed, we use direct transaction lookup or a correlation table
             var transaction = await _dbContext.Transactions
                 .Include(t => t.Details)
-                .FirstOrDefaultAsync(t => t.Id.ToString() == sessionId || t.OrderId == sessionId, ct);
+                .FirstOrDefaultAsync(t => t.Id.ToString() == sessionId || t.BasketId == sessionId, ct);
 
             if (transaction == null)
             {
@@ -871,7 +906,8 @@ public class PaymentService : IPaymentService
             // 5. Set 3DS data on transaction details
             if (transaction.Details != null)
             {
-                transaction.Details.SetThreeDSecureData(cavv, eci, xid, mdStatus);
+                var safeMdStatus = mdStatus?.Length > 1 ? mdStatus.Substring(0, 1) : mdStatus;
+                transaction.Details.SetThreeDSecureData(cavv, eci, xid, safeMdStatus);
             }
 
             // 6. Update transaction status based on mdStatus
@@ -1475,8 +1511,8 @@ public class PaymentService : IPaymentService
             // 6. Prepare Router Data for Capture
             var captureRequest = new DomainModel.CaptureRequest
             {
-                // Use ProviderTransactionId if available, fallback to OrderId for backward compatibility
-                ProviderTransactionId = transaction.Details?.ProviderTransactionId ?? transaction.OrderId,
+                // Use ProviderTransactionId if available, fallback to BasketId or TransactionId for backward compatibility
+                ProviderTransactionId = transaction.Details?.ProviderTransactionId ?? transaction.BasketId ?? transaction.Id.ToString(),
                 Amount = captureAmount,
                 Currency = captureCurrency,
                 Reason = reason

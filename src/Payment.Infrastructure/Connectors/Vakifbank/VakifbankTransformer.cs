@@ -27,7 +27,7 @@ public class VakifbankTransformer
             CurrencyAmount = request.Amount.Amount,
             CurrencyCode = request.Amount.Currency == "TRY" ? "949" : "840",
             TransactionType = "Sale",
-            OrderId = request.Order?.Id ?? request.TransactionId
+            OrderId = request.BasketId ?? request.TransactionId
         };
     }
 

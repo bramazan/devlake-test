@@ -17,7 +17,7 @@ public class HalkbankTransformer : IConnectorTransformer<HalkbankRequest, Halkba
             Password = config.Password,  // API Password
             ClientId = config.TerminalId, // Terminal ID / Store ID usually maps here for Nestpay
             Type = "Auth", // Sale
-            OrderId = !string.IsNullOrEmpty(request.ExternalId) ? request.ExternalId : (request.Order?.Id ?? request.TransactionId),
+            OrderId = !string.IsNullOrEmpty(request.ExternalId) ? request.ExternalId : (request.BasketId ?? request.TransactionId),
             GroupId = request.BasketId ?? "",
             Currency = MapCurrency(request.Amount.Currency),
             Taksit = request.Installment > 1 ? request.Installment.ToString() : "",
@@ -33,7 +33,7 @@ public class HalkbankTransformer : IConnectorTransformer<HalkbankRequest, Halkba
             
             BillTo = request.BillingAddress != null ? MapAddress(request.BillingAddress, request.Buyer) : null,
             ShipTo = request.ShippingAddress != null ? MapAddress(request.ShippingAddress, request.Buyer) : null,
-            OrderItemList = request.Order?.Items?.Select(MapOrderItem).ToList()
+            OrderItemList = request.BasketItems?.Select(MapOrderItem).ToList()
         };
 
         return halkbankRequest;
@@ -52,7 +52,7 @@ public class HalkbankTransformer : IConnectorTransformer<HalkbankRequest, Halkba
         };
     }
 
-    private HalkbankOrderItem MapOrderItem(OrderItem item)
+    private HalkbankOrderItem MapOrderItem(BasketItemInfo item)
     {
         return new HalkbankOrderItem
         {

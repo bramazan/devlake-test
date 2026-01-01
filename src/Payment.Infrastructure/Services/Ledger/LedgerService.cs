@@ -51,7 +51,7 @@ public class LedgerService : ILedgerService
             {
                 transaction_id = transactionId.ToString(),
                 type = "PAYMENT",
-                order_id = transaction.OrderId
+                order_id = transaction.BasketId
             }
         };
 

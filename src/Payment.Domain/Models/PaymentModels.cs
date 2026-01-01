@@ -10,7 +10,7 @@ public class PaymentRequest
     public int Installment { get; set; } = 1;
     public CardInfo Card { get; set; } = null!;
     public BuyerInfo? Buyer { get; set; }
-    public OrderInfo? Order { get; set; }
+    public List<BasketItemInfo>? BasketItems { get; set; }
     public AddressInfo? BillingAddress { get; set; }
     public AddressInfo? ShippingAddress { get; set; }
     public string? ExternalId { get; set; }
@@ -47,14 +47,7 @@ public class PaymentError
     public string? ConnectorMessage { get; set; }
 }
 
-public class OrderInfo
-{
-    public string? Id { get; set; }
-    public string? Description { get; set; }
-    public List<OrderItem>? Items { get; set; }
-}
-
-public class OrderItem
+public class BasketItemInfo
 {
     public string? Id { get; set; }
     public string? Name { get; set; }

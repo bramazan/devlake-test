@@ -22,7 +22,7 @@ public class DenizBankTransformer : IConnectorTransformer<DenizBankRequest, Deni
             },
             Order = new DenizBankOrder
             {
-                OrderId = request.Order?.Id ?? request.TransactionId,
+                OrderId = request.BasketId ?? request.TransactionId,
                 TransId = request.TransactionId,
                 GroupId = "", 
                 Currency = MapCurrency(request.Amount.Currency),
@@ -54,7 +54,7 @@ public class DenizBankTransformer : IConnectorTransformer<DenizBankRequest, Deni
         {
             IsSuccess = isSuccess,
             TransactionId = originalRequest.TransactionId,
-            PaymentId = originalRequest.Order?.Id ?? response.TransId,
+            PaymentId = originalRequest.BasketId ?? response.TransId,
             ConnectorPaymentId = response.TransId,
             AuthCode = response.AuthCode,
             HostReference = response.HostRefNum,

@@ -44,9 +44,9 @@ public class GetTransactionsQueryTests : IDisposable
         return config;
     }
     
-    private Transaction CreateTestTransaction(Guid merchantId, Guid configId, string orderId, decimal amount, Merchant merchant, ConnectorConfiguration config)
+    private Transaction CreateTestTransaction(Guid merchantId, Guid configId, string basketId, decimal amount, Merchant merchant, ConnectorConfiguration config)
     {
-        return new Transaction(merchantId, configId, orderId, amount, "TRY", OperationType.Sale, PaymentType.Card, 1, false)
+        return new Transaction(merchantId, configId, amount, "TRY", OperationType.Sale, PaymentType.Card, 1, false, basketId: basketId)
         {
             Id = Guid.NewGuid(),
             Merchant = merchant,

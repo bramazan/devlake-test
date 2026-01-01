@@ -8,12 +8,13 @@ public class BinRoutingStrategy : IRoutingStrategy
     private readonly IBinService _binService;
     private readonly Dictionary<string, string> _bankToConnectorMap = new()
     {
-        { "0046", "AKBANK" },
-        { "0064", "ISBANK" },
-        { "0062", "GARANTI" },
-        { "0015", "VAKIF" },
-        { "0111", "FINANS" },
-        { "0067", "YKB" }
+        { "0046", "Akbank" },
+        { "0064", "IsBank" },
+        { "0062", "Nestpay" },
+        { "0015", "Vakifbank" },
+        { "0134", "DenizBank" },
+        { "0135", "Anadolubank" },
+        { "0012", "Halkbank" }
     };
 
     public BinRoutingStrategy(IBinService binService)

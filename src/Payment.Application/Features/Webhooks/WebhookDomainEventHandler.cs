@@ -45,9 +45,9 @@ public class WebhookDomainEventHandler :
     public Task Handle(PaymentCreatedEvent notification, CancellationToken cancellationToken)
     {
         _logger.LogInformation(
-            "Webhook event: payment.created - TransactionId: {TransactionId}, OrderId: {OrderId}",
+            "Webhook event: payment.created - TransactionId: {TransactionId}, BasketId: {BasketId}",
             notification.TransactionId,
-            notification.OrderId);
+            notification.BasketId);
         
         return Task.CompletedTask;
     }

@@ -18,5 +18,5 @@ public class GetTransactionsQuery : IRequest<Result<PagedResult<TransactionDto>>
     public decimal? MinAmount { get; set; }
     public decimal? MaxAmount { get; set; }
     public Guid? MerchantId { get; set; }
-    public string? OrderId { get; set; }
+    public string? BasketId { get; set; }
 }

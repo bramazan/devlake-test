@@ -3,7 +3,7 @@ namespace Payment.Contract.V1.Payments;
 /// <summary>
 /// Request to initialize a transaction with 3D Secure flow
 /// </summary>
-public class Init3DPaymentRequest : PaymentRequest
+public class Init3DPaymentRequest : PaymentContractRequest
 {
     /// <summary>
     /// Merchant's callback URL for 3DS result.

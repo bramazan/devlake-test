@@ -1,9 +1,11 @@
 using System.Net;
+using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Payment.Application.Options;
 using Payment.Application.Interfaces;
+using Payment.Contract.Common;
 
 namespace Payment.Api.Infrastructure.Middleware;
 
@@ -60,28 +62,28 @@ public class RateLimitMiddleware
             // Rate limit exceeded - return 429
             context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             context.Response.Headers["Retry-After"] = result.RetryAfterSeconds.ToString();
-            context.Response.ContentType = "application/problem+json";
+            context.Response.ContentType = "application/json";
 
-            var correlationId = context.TraceIdentifier;
+            var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
 
-            var problemDetails = new
-            {
-                type = "RATE_LIMIT_EXCEEDED",
-                title = "Rate Limit Exceeded",
-                status = 429,
-                detail = $"You have exceeded the rate limit of {result.Limit} requests per minute. Please retry after {result.RetryAfterSeconds} seconds.",
-                correlationId = correlationId,
-                retryAfter = result.RetryAfterSeconds
-            };
+            var errorResponse = new PaymentErrorResponse(
+                Type: "RATE_LIMIT_EXCEEDED",
+                Code: "RATE_LIMIT_EXCEEDED",
+                Title: "Rate Limit Exceeded",
+                Status: StatusCodes.Status429TooManyRequests,
+                Detail: $"You have exceeded the rate limit of {result.Limit} requests per minute. Please retry after {result.RetryAfterSeconds} seconds.",
+                Instance: context.Request.Path,
+                TraceId: traceId
+            );
 
-            await context.Response.WriteAsJsonAsync(problemDetails, 
+            await context.Response.WriteAsJsonAsync(errorResponse, 
                 new System.Text.Json.JsonSerializerOptions(), 
-                "application/problem+json",
+                "application/json",
                 context.RequestAborted);
 
             _logger.LogWarning(
                 "Rate limit exceeded: Merchant={MerchantId}, Endpoint={Endpoint}, CorrelationId={CorrelationId}",
-                merchantId, endpoint, correlationId);
+                merchantId, endpoint, traceId);
 
             return;
         }
