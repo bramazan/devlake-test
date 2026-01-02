@@ -106,33 +106,33 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         var rnd = Guid.NewGuid().ToString("N")[..10];
         var storeKey = config.StoreId;  // StoreId contains the storeKey for hash calculation
         
-        // DEBUG: Log Hash Plain Text
-        var hashPlainText = $"{clientId}{oid}{amount}{okUrl}{failUrl}{tranType}{installment}{rnd}{storeKey}";
-        _logger.LogInformation("Nestpay Hash Plain Text: {PlainText}", hashPlainText);
-
-        // 3. Calculate Hash
-        var hash = NestPayHashHelper.CalculateHash(clientId, oid, amount, okUrl, failUrl, tranType, installment, rnd, storeKey);
-        
-        // 4. Store Hash in metadata
-        routerData.ConnectorMetadata["RequestHash"] = hash;
-        
-        // 5. Prepare Form Data for Server-Side Request
+        // 2. Build Form Data FIRST (without hash) - Hash v3 requires ALL parameters
+        // Per Hash v3 documentation: If a parameter is not used, include it with empty value (results in ||)
+        // Sample parameter order: amount|BillToCompany|BillToName|callbackUrl|clientid|currency|failUrl|hashAlgorithm|Instalment|lang|okurl|refreshtime|rnd|storetype|TranType|storeKey
         var formData = new Dictionary<string, string>
         {
+            // Required parameters
             { "clientid", clientId },
             { "amount", amount },
             { "oid", oid },
             { "okUrl", okUrl },
             { "failUrl", failUrl },
             { "rnd", rnd },
-            { "hash", hash },
             { "storetype", "3d_pay_hosting" },
-            { "trantype", tranType },
+            { "TranType", tranType },
             { "currency", GetCurrencyCode(request.Currency) },
-            { "encoding", "UTF-8" }
+            { "encoding", "UTF-8" },
+            { "lang", "tr" },
+            
+            // Optional parameters - include with empty value for hash calculation
+            { "BillToCompany", "" },  // Not used, but required for hash
+            { "BillToName", "" },     // Not used, but required for hash
+            { "callbackUrl", okUrl }, // Use same as okUrl
+            { "Instalment", installment }, // Empty string if no installment
+            { "refreshtime", "" },    // Not used, but required for hash
         };
 
-        // Pass Card Data if available
+        // Add Card Data if available (must be included in hash calculation)
         if (request.Card != null)
         {
             formData["pan"] = request.Card.Number;
@@ -140,15 +140,27 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
             formData["Ecom_Payment_Card_ExpDate_Year"] = request.Card.ExpireYear;
             formData["cv2"] = request.Card.Cvv;
         }
+
+        // 3. Add hashAlgorithm BEFORE hash calculation (it's included in hash per documentation)
+        formData["hashAlgorithm"] = "ver3";  // Required for Hash v3 (SHA512)
+
+        // 4. Calculate Hash v3 from ALL form parameters (alphabetically sorted)
+        // Hash v3: ALL params sorted alphabetically + storeKey at end
+        // Only 'encoding' and 'hash' are EXCLUDED from hash calculation
+        var (hash, hashPlainText) = NestPayHashHelper.CalculateHashV3WithPlainText(formData, storeKey);
         
-        if (!string.IsNullOrEmpty(installment))
-        {
-             formData["taksit"] = installment;
-        }
+        _logger.LogInformation("Nestpay Hash v3 Plain Text (alphabetically sorted): {PlainText}", hashPlainText);
+        _logger.LogInformation("Nestpay Hash v3 Calculated Hash: {Hash}", hash);
+        
+        // 5. Add hash to form data AFTER calculation (hash is excluded from hash calculation)
+        formData["hash"] = hash;
+        
+        // 5. Store Hash in metadata
+        routerData.ConnectorMetadata["RequestHash"] = hash;
 
         var logBuilder = new StringBuilder();
         logBuilder.AppendLine("Nestpay 3D Init Request Parameters (DEBUG):");
-        foreach (var kvp in formData)
+        foreach (var kvp in formData.OrderBy(x => x.Key))
         {
             logBuilder.AppendLine($"{kvp.Key}:{kvp.Value}");
         }
