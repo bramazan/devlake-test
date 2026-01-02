@@ -25,18 +25,14 @@ public class CardService : ICardService
     }
 
     public async Task<Card> CreateCardInstanceAsync(
-        string pan, 
-        string holderName, 
-        short expireMonth, 
-        short expireYear, 
-        Guid? buyerId = null, 
+        string pan,
+        string holderName,
+        short expireMonth,
+        short expireYear,
+        Guid? buyerId = null,
         CancellationToken ct = default)
     {
-        // 1. Maskeleme ve Temel Veriler
-        var maskedPan = pan.Length > 10 
-            ? $"{pan[..6]}******{pan[^4..]}" 
-            : pan;
-        
+        // 1. Temel Veriler
         var last4 = pan.Length >= 4 ? pan[^4..] : "";
         var binCode = pan.Length >= 6 ? pan[..6] : "";
 
@@ -107,5 +103,26 @@ public class CardService : ICardService
         await _cardRepository.AddAsync(card, ct);
         await _dbContext.SaveChangesAsync(ct);
         return card;
+    }
+
+    public string MaskPan(string pan, string? last4 = null)
+    {
+        // Centralized PAN masking logic - used across all payment flows
+        if (string.IsNullOrEmpty(pan))
+        {
+            return string.Empty;
+        }
+
+        // If PAN is too short, return as-is (test cards, invalid cards)
+        if (pan.Length <= 10)
+        {
+            return pan;
+        }
+
+        // Use provided last4 or extract from PAN
+        var lastFour = last4 ?? (pan.Length >= 4 ? pan[^4..] : "");
+
+        // Format: 123456******1234
+        return $"{pan[..6]}******{lastFour}";
     }
 }

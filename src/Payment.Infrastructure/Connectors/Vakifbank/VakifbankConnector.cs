@@ -51,7 +51,7 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -118,7 +118,7 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
             </VposRequest>";
 
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -184,21 +184,13 @@ public class VakifbankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
 
 
 
-    private string GetEndpointUrl(string? extraCredentials)
+    private string GetEndpointUrl(string? apiEndpointUrl)
     {
-        if (string.IsNullOrWhiteSpace(extraCredentials)) 
-            return "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx";
+        // Use ApiEndpointUrl from config if available, otherwise fallback to default
+        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
+            return apiEndpointUrl;
 
-        try
-        {
-            using var doc = JsonDocument.Parse(extraCredentials);
-            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
-            {
-                return urlProp.GetString() ?? "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx";
-            }
-        }
-        catch { }
-        
+        // Default fallback for Vakifbank
         return "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx";
     }
 

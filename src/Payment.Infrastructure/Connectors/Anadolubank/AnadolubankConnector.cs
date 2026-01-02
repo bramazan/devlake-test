@@ -51,7 +51,7 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -116,7 +116,7 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
             </AnadolubankRequest>";
 
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -180,21 +180,13 @@ public class AnadolubankConnector : PaymentConnectorBase, IPaymentConnector, IPr
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    private string GetEndpointUrl(string? extraCredentials)
+    private string GetEndpointUrl(string? apiEndpointUrl)
     {
-        if (string.IsNullOrWhiteSpace(extraCredentials)) 
-            return "https://api.anadolubank.com.tr/vpos";
+        // Use ApiEndpointUrl from config if available, otherwise fallback to default
+        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
+            return apiEndpointUrl;
 
-        try
-        {
-            using var doc = JsonDocument.Parse(extraCredentials);
-            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
-            {
-                return urlProp.GetString() ?? "https://api.anadolubank.com.tr/vpos";
-            }
-        }
-        catch { }
-        
+        // Default fallback for Anadolubank
         return "https://api.anadolubank.com.tr/vpos";
     }
 

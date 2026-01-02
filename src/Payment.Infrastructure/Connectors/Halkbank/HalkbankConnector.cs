@@ -52,7 +52,7 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
         // Use base URL from config (extra credentials)
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -129,7 +129,7 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
             </soapenv:Envelope>";
 
         var content = new StringContent(soapRequest, Encoding.UTF8, "text/xml");
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -183,21 +183,13 @@ public class HalkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAu
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    private string GetEndpointUrl(string? extraCredentials)
+    private string GetEndpointUrl(string? apiEndpointUrl)
     {
-        if (string.IsNullOrWhiteSpace(extraCredentials)) 
-            return "https://wstest.halkbank.com.tr/vpos"; // Default test URL?
+        // Use ApiEndpointUrl from config if available, otherwise fallback to default
+        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
+            return apiEndpointUrl;
 
-        try
-        {
-            using var doc = JsonDocument.Parse(extraCredentials);
-            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
-            {
-                return urlProp.GetString() ?? "https://wstest.halkbank.com.tr/vpos";
-            }
-        }
-        catch { }
-        
+        // Default fallback for Halkbank
         return "https://wstest.halkbank.com.tr/vpos";
     }
 

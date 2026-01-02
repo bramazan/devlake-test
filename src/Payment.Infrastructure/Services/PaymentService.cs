@@ -13,7 +13,6 @@ using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
 using Payment.Domain.ValueObjects;
 using AddressVO = Payment.Domain.ValueObjects.AddressInfo;
-using Microsoft.Extensions.Caching.Memory;
 
 using ContractV1 = Payment.Contract.V1.Payments;
 using DomainModel = Payment.Domain.Models;
@@ -30,8 +29,11 @@ public class PaymentService : IPaymentService
     private readonly IAppDbContext _dbContext;
     private readonly ISplitCalculator _splitCalculator;
     private readonly ILogger<PaymentService> _logger;
-    private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _memoryCache;
     private readonly ICardService _cardService;
+    private readonly IMerchantContextService _merchantContextService;
+    private readonly IConnectorSelectionService _connectorSelectionService;
+    private readonly IBuyerManagementService _buyerManagementService;
+    private readonly ITransactionBuilderService _transactionBuilderService;
 
     public PaymentService(
         IPaymentRouter paymentRouter,
@@ -42,8 +44,11 @@ public class PaymentService : IPaymentService
         IAppDbContext dbContext,
         ISplitCalculator splitCalculator,
         ILogger<PaymentService> logger,
-        Microsoft.Extensions.Caching.Memory.IMemoryCache memoryCache,
-        ICardService cardService)
+        ICardService cardService,
+        IMerchantContextService merchantContextService,
+        IConnectorSelectionService connectorSelectionService,
+        IBuyerManagementService buyerManagementService,
+        ITransactionBuilderService transactionBuilderService)
     {
         _paymentRouter = paymentRouter;
         _connectorRouter = connectorRouter;
@@ -53,31 +58,31 @@ public class PaymentService : IPaymentService
         _dbContext = dbContext;
         _splitCalculator = splitCalculator;
         _logger = logger;
-        _memoryCache = memoryCache;
         _cardService = cardService;
+        _merchantContextService = merchantContextService;
+        _connectorSelectionService = connectorSelectionService;
+        _buyerManagementService = buyerManagementService;
+        _transactionBuilderService = transactionBuilderService;
     }
 
     public async Task<Result<ContractV1.PaymentResponse>> ProcessPaymentAsync(ContractV1.PaymentContractRequest request, CancellationToken ct = default)
     {
         try
         {
-            // 1. Validate Request & Merchant
-            if (!Guid.TryParse(request.MerchantId, out var merchantId))
+            // 1. Validate & Get Merchant (Centralized)
+            var merchantResult = await _merchantContextService.GetAndValidateMerchantAsync(request.MerchantId, ct);
+            if (!merchantResult.IsSuccess || merchantResult.Value == null)
             {
-                return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.InvalidRequest, "Invalid MerchantId format", ErrorCategories.Validation);
+                return Result<ContractV1.PaymentResponse>.Failure(
+                    merchantResult.ErrorCode,
+                    merchantResult.Error,
+                    merchantResult.ErrorCategory);
             }
-
-            var merchant = await _dbContext.Merchants
-                .FirstOrDefaultAsync(m => m.Id == merchantId, ct);
-
-            if (merchant == null || !merchant.IsActive)
-            {
-                return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.MerchantNotFound, "Merchant not found or inactive", ErrorCategories.Validation);
-            }
+            var merchant = merchantResult.Value;
 
             // 2. Get or Create Card (Centralized Logic)
             var pan = request.Card?.Number ?? "";
-            
+
             short.TryParse(request.Card?.ExpireMonth, out var expMonth);
             short.TryParse(request.Card?.ExpireYear, out var expYear);
 
@@ -89,146 +94,58 @@ public class PaymentService : IPaymentService
                 request.Buyer?.Id != null && Guid.TryParse(request.Buyer.Id, out var buyerId) ? buyerId : null,
                 ct
             );
-            
-            await _cardService.SaveCardAsync(cardEntity, ct);
-            
-            var maskedPan = pan.Length > 10 
-                ? $"{pan[..6]}******{cardEntity.Last4}" 
-                : pan;
 
-            // 3. Routing (Select Connector)
-            var routingResult = await _paymentRouter.GetRoutesAsync(
-                pan.Length >= 6 ? pan[..6] : "", 
-                request.Amount.Amount, 
-                request.Amount.Currency, 
-                merchant.Id.ToString(), 
+            await _cardService.SaveCardAsync(cardEntity, ct);
+
+            // Use centralized masking
+            var maskedPan = _cardService.MaskPan(pan, cardEntity.Last4);
+
+            // 3. Select Connector (Centralized - solves N+1 query)
+            var binNumber = pan.Length >= 6 ? pan[..6] : "";
+            var connectorResult = await _connectorSelectionService.SelectConnectorConfigAsync(
+                binNumber,
+                request.Amount.Amount,
+                request.Amount.Currency,
+                merchant.Id.ToString(),
                 ct);
 
-            if (!routingResult.IsSuccess || routingResult.Value == null || !routingResult.Value.Any())
+            if (!connectorResult.IsSuccess || connectorResult.Value == null)
             {
                 return Result<ContractV1.PaymentResponse>.Failure(
-                    ErrorCodes.ConfigurationError, 
-                    routingResult.Error ?? "No suitable route found for this transaction", 
-                    ErrorCategories.SystemError);
+                    connectorResult.ErrorCode,
+                    connectorResult.Error,
+                    connectorResult.ErrorCategory);
             }
+            var connectorConfig = connectorResult.Value;
 
-            var targetConnectorCode = routingResult.Value.First();
-            _logger.LogInformation("Routing selected target connector code: {TargetConnectorCode}", targetConnectorCode);
-            
-            // Get active connector configurations
-            var connectorConfigs = await _connectorConfigRepository.GetAllAsync(ct);
-            var activeConfigs = connectorConfigs.Where(c => c.IsActive).ToList();
-            
-            // Get all connectors and create a lookup dictionary
-            var allConnectors = await _dbContext.Connectors.ToListAsync(ct);
-            var connectorLookup = allConnectors.ToDictionary(c => c.Id);
-            
-            // Find matching connector config
-            var connectorConfig = activeConfigs.FirstOrDefault(c => 
-            {
-                if (connectorLookup.TryGetValue(c.ConnectorId, out var connector))
-                {
-                    return connector.Name == targetConnectorCode;
-                }
-                return false;
-            }) ?? activeConfigs.FirstOrDefault(); // Fallback
-
-            if (connectorConfig != null)
-            {
-                 _logger.LogInformation("Selected config: {ConfigName} (ID: {ConfigId}) for Connector: {ConnectorId}", connectorConfig.Name, connectorConfig.Id, connectorConfig.ConnectorId);
-            }
-            else
-            {
-                 _logger.LogWarning("No config selected even after fallback. Active configs count: {Count}", activeConfigs.Count);
-            }
-
-            if (connectorConfig == null)
-            {
-                return Result<ContractV1.PaymentResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found for the selected route", ErrorCategories.SystemError);
-            }
-
-            // 4. Create Transaction Entity (Initial State)
-            var transaction = new Transaction(
-                merchantId: merchant.Id,
-                connectorConfigId: connectorConfig.Id,
-                basketId: request.BasketId,
-                amount: request.Amount.Amount,
-                currency: request.Amount.Currency,
-                operationType: OperationType.Sale,
-                paymentType: PaymentType.Card,
-                installmentCount: (short)request.Installment,
-                is3DSecure: false,
-                externalId: request.ExternalId,
-                bankCode: connectorConfig.Connector?.Bank?.Code,
-                maskedCardNumber: maskedPan,
-                cardBrand: cardEntity.CardBrand ?? CardBrand.Other,
-                cardHolderName: cardEntity.HolderName ?? "",
-                description: request.Description
+            // 4. Build Transaction (Centralized)
+            var transaction = _transactionBuilderService.BuildTransaction(
+                merchant.Id,
+                connectorConfig.Id,
+                request,
+                cardEntity,
+                maskedPan,
+                connectorConfig.Connector?.Bank?.Code,
+                is3DSecure: false
             );
 
-            // Create buyer if provided (optional - for fraud detection)
-            if (request.Buyer != null)
+            // 5. Create Buyer with Addresses (Centralized)
+            var buyer = await _buyerManagementService.CreateBuyerWithAddressesAsync(
+                request.Buyer,
+                request.BillingAddress,
+                request.ShippingAddress,
+                transaction.Id,
+                ct);
+
+            if (buyer != null)
             {
-                var buyer = new Buyer(
-                    email: request.Buyer.Email,
-                    phone: request.Buyer.Phone,
-                    ipAddress: request.Buyer.IpAddress,
-                    transactionId: transaction.Id,
-                    externalBuyerId: request.Buyer.Id,
-                    name: request.Buyer.Name,
-                    surname: request.Buyer.Surname,
-                    identityNumber: request.Buyer.IdentityNumber
-                );
-                
-                // Add billing address if provided
-                if (request.BillingAddress != null)
-                {
-                    var billingAddress = new Address(
-                        AddressType.Billing,
-                        request.BillingAddress.City ?? "34", // Default Istanbul
-                        request.BillingAddress.Address ?? "Unknown",
-                        request.BillingAddress.ContactName,
-                        request.BillingAddress.PostalCode
-                    );
-                    _dbContext.Addresses.Add(billingAddress);
-                    buyer.SetBillingAddress(billingAddress);
-                }
-                
-                // Add shipping address if provided
-                if (request.ShippingAddress != null)
-                {
-                    var shippingAddress = new Address(
-                        AddressType.Shipping,
-                        request.ShippingAddress.City ?? "34",
-                        request.ShippingAddress.Address ?? "Unknown",
-                        request.ShippingAddress.ContactName,
-                        request.ShippingAddress.PostalCode
-                    );
-                    _dbContext.Addresses.Add(shippingAddress);
-                    buyer.SetShippingAddress(shippingAddress);
-                }
-                
-                _dbContext.Buyers.Add(buyer);
                 transaction.SetBuyer(buyer);
             }
-            
-            // Add basket items if provided (optional - for fraud detection/analytics)
-            if (request.BasketItems?.Any() == true)
-            {
-                foreach (var item in request.BasketItems)
-                {
-                    var basketItem = new BasketItem(
-                        transactionId: transaction.Id,
-                        name: item.Name,
-                        price: item.Price,
-                        quantity: (short)item.Quantity,
-                        externalId: item.Id
-                    );
-                    _dbContext.BasketItems.Add(basketItem);
-                }
-            }
 
-            _logger.LogInformation("Saving new Transaction: Id={Id}, MerchantId={MerchantId}, Amount={Amount}, Currency={Currency}, Installment={Installment}", 
+            // 6. Add Basket Items (Centralized)
+            await _transactionBuilderService.AddBasketItemsAsync(transaction, request.BasketItems, ct);
+
+            _logger.LogInformation("Saving new Transaction: Id={Id}, MerchantId={MerchantId}, Amount={Amount}, Currency={Currency}, Installment={Installment}",
                 transaction.Id, transaction.MerchantId, transaction.Amount, transaction.Currency, transaction.InstallmentCount);
 
             await _transactionRepository.AddAsync(transaction, ct);
@@ -640,61 +557,20 @@ public class PaymentService : IPaymentService
     {
         try
         {
-            // 1. Validate Request & Merchant
-            if (!Guid.TryParse(request.MerchantId, out var merchantId))
-            {
-                return Result<ContractV1.InitThreeDSecureResponse>.Failure(ErrorCodes.InvalidRequest, "Invalid MerchantId format", ErrorCategories.Validation);
-            }
-
-            var merchant = await _dbContext.Merchants
-                .FirstOrDefaultAsync(m => m.Id == merchantId, ct);
-
-            if (merchant == null || !merchant.IsActive)
-            {
-                return Result<ContractV1.InitThreeDSecureResponse>.Failure(ErrorCodes.MerchantNotFound, "Merchant not found or inactive", ErrorCategories.Validation);
-            }
-
-            // 2. Select Connector (Routing)
-            var pan = request.Card?.Number ?? "";
-            var routingResult = await _paymentRouter.GetRoutesAsync(
-                pan.Length >= 6 ? pan[..6] : "", 
-                request.Amount.Amount, 
-                request.Amount.Currency, 
-                merchant.Id.ToString(), 
-                ct);
-
-            if (!routingResult.IsSuccess || routingResult.Value == null || !routingResult.Value.Any())
+            // 1. Validate & Get Merchant (Centralized)
+            var merchantResult = await _merchantContextService.GetAndValidateMerchantAsync(request.MerchantId, ct);
+            if (!merchantResult.IsSuccess || merchantResult.Value == null)
             {
                 return Result<ContractV1.InitThreeDSecureResponse>.Failure(
-                    ErrorCodes.ConfigurationError, 
-                    routingResult.Error ?? "No suitable route found for this transaction", 
-                    ErrorCategories.SystemError);
+                    merchantResult.ErrorCode,
+                    merchantResult.Error,
+                    merchantResult.ErrorCategory);
             }
+            var merchant = merchantResult.Value;
 
-            var targetConnectorCode = routingResult.Value.First();
-            
-            // Get active connector configurations
-            var connectorConfigs = await _connectorConfigRepository.GetAllAsync(ct);
-            var activeConfigs = connectorConfigs.Where(c => c.IsActive).ToList();
-            
-            var allConnectors = await _dbContext.Connectors.ToListAsync(ct);
-            var connectorLookup = allConnectors.ToDictionary(c => c.Id);
-            
-            var connectorConfig = activeConfigs.FirstOrDefault(c => 
-            {
-                if (connectorLookup.TryGetValue(c.ConnectorId, out var connector))
-                {
-                    return connector.Name == targetConnectorCode;
-                }
-                return false;
-            }) ?? activeConfigs.FirstOrDefault();
+            // 2. Get or Create Card (Centralized Logic)
+            var pan = request.Card?.Number ?? "";
 
-            if (connectorConfig == null)
-            {
-                return Result<ContractV1.InitThreeDSecureResponse>.Failure(ErrorCodes.ConfigurationError, "No active connector configuration found for the selected route", ErrorCategories.SystemError);
-            }
-
-             // 3. Get or Create Card
             short.TryParse(request.Card?.ExpireMonth, out var expMonth);
             short.TryParse(request.Card?.ExpireYear, out var expYear);
 
@@ -706,123 +582,69 @@ public class PaymentService : IPaymentService
                 request.Buyer?.Id != null && Guid.TryParse(request.Buyer.Id, out var buyerId) ? buyerId : null,
                 ct
             );
-            
+
             await _cardService.SaveCardAsync(cardEntity, ct);
 
-            var maskedPan = pan.Length > 10 ? $"{pan[..6]}******{cardEntity.Last4}" : pan;
+            // Use centralized masking
+            var maskedPan = _cardService.MaskPan(pan, cardEntity.Last4);
 
-            // Notice: is3DSecure: true
-            var transaction = new Transaction(
-                merchantId: merchant.Id,
-                connectorConfigId: connectorConfig.Id,
-                basketId: request.BasketId,
-                amount: request.Amount.Amount,
-                currency: request.Amount.Currency,
-                operationType: OperationType.Sale,
-                paymentType: PaymentType.Card,
-                installmentCount: (short)request.Installment,
-                is3DSecure: true, 
-                externalId: request.ExternalId,
-                bankCode: connectorConfig.Connector?.Bank?.Code,
-                maskedCardNumber: maskedPan,
-                cardBrand: cardEntity.CardBrand ?? CardBrand.Other,
-                cardHolderName: cardEntity.HolderName ?? "",
-                description: request.Description
-            );
-            
-            // Populate Buyer, Address, Basket Items if needed (copying logic from ProcessPaymentAsync)
-            // For brevity, assuming similar logic as ProcessPaymentAsync is needed here to persist full data.
-            // ... (We skip detailed Buyer mapping here for now to fit the response size, but in prod code it should be reused)
-            
-            // Create buyer if provided (optional - for fraud detection)
-            if (request.Buyer != null)
+            // 3. Select Connector (Centralized - solves N+1 query)
+            var binNumber = pan.Length >= 6 ? pan[..6] : "";
+            var connectorResult = await _connectorSelectionService.SelectConnectorConfigAsync(
+                binNumber,
+                request.Amount.Amount,
+                request.Amount.Currency,
+                merchant.Id.ToString(),
+                ct);
+
+            if (!connectorResult.IsSuccess || connectorResult.Value == null)
             {
-                var buyer = new Buyer(
-                    email: request.Buyer.Email,
-                    phone: request.Buyer.Phone,
-                    ipAddress: request.Buyer.IpAddress,
-                    transactionId: transaction.Id,
-                    externalBuyerId: request.Buyer.Id,
-                    name: request.Buyer.Name,
-                    surname: request.Buyer.Surname,
-                    identityNumber: request.Buyer.IdentityNumber
-                );
-                
-                // Add billing address if provided
-                if (request.BillingAddress != null)
-                {
-                    var billingAddress = new Address(
-                        AddressType.Billing,
-                        request.BillingAddress.City ?? "34", // Default Istanbul
-                        request.BillingAddress.Address ?? "Unknown",
-                        request.BillingAddress.ContactName,
-                        request.BillingAddress.PostalCode
-                    );
-                    _dbContext.Addresses.Add(billingAddress);
-                    buyer.SetBillingAddress(billingAddress);
-                }
-                
-                // Add shipping address if provided
-                if (request.ShippingAddress != null)
-                {
-                    var shippingAddress = new Address(
-                        AddressType.Shipping,
-                        request.ShippingAddress.City ?? "34",
-                        request.ShippingAddress.Address ?? "Unknown",
-                        request.ShippingAddress.ContactName,
-                        request.ShippingAddress.PostalCode
-                    );
-                    _dbContext.Addresses.Add(shippingAddress);
-                    buyer.SetShippingAddress(shippingAddress);
-                }
-                
-                _dbContext.Buyers.Add(buyer);
+                return Result<ContractV1.InitThreeDSecureResponse>.Failure(
+                    connectorResult.ErrorCode,
+                    connectorResult.Error,
+                    connectorResult.ErrorCategory);
+            }
+            var connectorConfig = connectorResult.Value;
+
+            // 4. Build Transaction (Centralized) - Notice: is3DSecure: true
+            var transaction = _transactionBuilderService.BuildTransaction(
+                merchant.Id,
+                connectorConfig.Id,
+                request,
+                cardEntity,
+                maskedPan,
+                connectorConfig.Connector?.Bank?.Code,
+                is3DSecure: true
+            );
+
+            // 5. Create Buyer with Addresses (Centralized)
+            var buyer = await _buyerManagementService.CreateBuyerWithAddressesAsync(
+                request.Buyer,
+                request.BillingAddress,
+                request.ShippingAddress,
+                transaction.Id,
+                ct);
+
+            if (buyer != null)
+            {
                 transaction.SetBuyer(buyer);
             }
-            
-            // Add basket items if provided (optional - for fraud detection/analytics)
-            if (request.BasketItems?.Any() == true)
-            {
-                foreach (var item in request.BasketItems)
-                {
-                    var basketItem = new BasketItem(
-                        transactionId: transaction.Id,
-                        name: item.Name,
-                        price: item.Price,
-                        quantity: (short)item.Quantity,
-                        externalId: item.Id
-                    );
-                    _dbContext.BasketItems.Add(basketItem);
-                }
-            }
-            
+
+            // 6. Add Basket Items (Centralized)
+            await _transactionBuilderService.AddBasketItemsAsync(transaction, request.BasketItems, ct);
+
             await _transactionRepository.AddAsync(transaction, ct);
             await _dbContext.SaveChangesAsync(ct);
 
-            // Store Card Data in Cache for Complete Step (TTL 10 mins)
-            if (request.Card != null)
-            {
-                var cacheKey = $"card_{transaction.Id}";
-                var cardInfo = new DomainModel.CardInfo
-                {
-                    Number = request.Card.Number,
-                    HolderName = request.Card.HolderName,
-                    ExpireMonth = request.Card.ExpireMonth,
-                    ExpireYear = request.Card.ExpireYear,
-                    Cvv = request.Card.Cvv
-                };
-                _memoryCache.Set(cacheKey, cardInfo, TimeSpan.FromMinutes(10));
-            }
-
-            // 4. Initialize 3D Secure
-            // Instead of calling the other method, we can reuse logic, but we need to pass CARD info which standard InitRequest has now.
+            // 7. Initialize 3D Secure
+            // Card data is passed directly to InitThreeDSecureAsync - no caching needed
             var initRequest = new ContractV1.InitThreeDSecureRequest
             {
                 CallbackUrl = request.CallbackUrl,
                 CancelUrl = request.CancelUrl,
-                Card = request.Card // Pass the full card info
+                Card = request.Card // Pass the full card info directly
             };
-            
+
             return await InitThreeDSecureAsync(transaction.Id, initRequest, ct);
         }
         catch (Exception ex)
@@ -1020,6 +842,9 @@ public class PaymentService : IPaymentService
             var connector = _connectorRouter.GetConnector(connectorConfig);
 
             // 5. Build 3DS Complete Request
+            // 5. Build 3DS Complete Request
+            // Note: Card data should be passed from the merchant/client during the complete step if needed by connector
+            // We don't cache sensitive card data (CVV) for security reasons
             var completeRequest = new DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest
             {
                 ThreeDSessionId = transaction.Id.ToString(),
@@ -1032,19 +857,9 @@ public class PaymentService : IPaymentService
                     ["Eci"] = transaction.Details?.Eci ?? "",
                     ["Xid"] = transaction.Details?.Xid ?? "",
                     ["MdStatus"] = transaction.Details?.MdStatus ?? ""
-                }
+                },
+                Card = null // Card data not stored in cache for PCI compliance
             };
-
-            // Retrieve Card Data from Cache
-            var cacheKey = $"card_{transaction.Id}";
-            if (_memoryCache.TryGetValue(cacheKey, out DomainModel.CardInfo? cachedCardInfo) && cachedCardInfo != null)
-            {
-                completeRequest.Card = cachedCardInfo;
-            }
-            else
-            {
-                _logger.LogWarning("Complete3DSecure: Card data not found in cache for Transaction {TransactionId}. 3D Complete may fail.", transactionId);
-            }
 
             var routerData = PaymentRouterData<DomainModel.ThreeDSecure.ThreeDSecureCompleteRequest, DomainModel.PaymentResponse>.Create(
                 flowId: transaction.Id.ToString(),

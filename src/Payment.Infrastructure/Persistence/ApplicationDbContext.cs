@@ -59,6 +59,7 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<PaymentSagaState> PaymentSagaStates => Set<PaymentSagaState>();
     public DbSet<TransactionSplit> TransactionSplits => Set<TransactionSplit>();
     public DbSet<City> Cities => Set<City>();
+    public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<TransactionDetails> TransactionDetails => Set<TransactionDetails>();
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<TransactionHistory> TransactionHistories => Set<TransactionHistory>();

@@ -713,6 +713,10 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ApiEndpointUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("api_endpoint_url");
+
                     b.Property<string>("ApiKey")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -770,6 +774,10 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("terminal_id");
 
+                    b.Property<string>("ThreeDSecureEndpointUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("three_d_secure_endpoint_url");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -786,6 +794,55 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_connector_configurations_connector_id");
 
                     b.ToTable("connector_configurations", (string)null);
+                });
+
+            modelBuilder.Entity("Payment.Domain.Entities.Currency", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("code");
+
+                    b.Property<int>("DecimalPlaces")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2)
+                        .HasColumnName("decimal_places");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NumericCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("numeric_code");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("symbol");
+
+                    b.HasKey("Code")
+                        .HasName("pk_currencies");
+
+                    b.HasIndex("Name")
+                        .HasDatabaseName("ix_currencies_name");
+
+                    b.HasIndex("NumericCode")
+                        .HasDatabaseName("ix_currencies_numeric_code");
+
+                    b.ToTable("currencies", (string)null);
                 });
 
             modelBuilder.Entity("Payment.Domain.Entities.InstallmentInfo", b =>

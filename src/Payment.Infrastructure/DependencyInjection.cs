@@ -42,7 +42,13 @@ public static class DependencyInjection
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
         services.AddScoped<ICardService, CardService>();
-        
+
+        // SOLID Refactoring Services - Centralized business logic
+        services.AddScoped<IMerchantContextService, MerchantContextService>();
+        services.AddScoped<IConnectorSelectionService, ConnectorSelectionService>();
+        services.AddScoped<IBuyerManagementService, BuyerManagementService>();
+        services.AddScoped<ITransactionBuilderService, TransactionBuilderService>();
+
         // Routing
         services.AddScoped<IPaymentRouter, Payment.Infrastructure.Routing.PaymentRouter>();
         services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.BinRoutingStrategy>();

@@ -51,7 +51,7 @@ public class DenizBankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -116,7 +116,7 @@ public class DenizBankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         });
 
         var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -205,21 +205,13 @@ public class DenizBankConnector : PaymentConnectorBase, IPaymentConnector, IPreA
         return stringWriter.ToString();
     }
 
-    private string GetEndpointUrl(string? extraCredentials)
+    private string GetEndpointUrl(string? apiEndpointUrl)
     {
-        if (string.IsNullOrWhiteSpace(extraCredentials)) 
-            return "https://inter-vpos.com.tr/mpi/3dgate"; // Default URL? Check Denizbank docs usually.
+        // Use ApiEndpointUrl from config if available, otherwise fallback to default
+        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
+            return apiEndpointUrl;
 
-        try
-        {
-            using var doc = JsonDocument.Parse(extraCredentials);
-            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
-            {
-                return urlProp.GetString() ?? "https://inter-vpos.com.tr/mpi/3dgate";
-            }
-        }
-        catch { }
-        
+        // Default fallback for DenizBank
         return "https://inter-vpos.com.tr/mpi/3dgate";
     }
 

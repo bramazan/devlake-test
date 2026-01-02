@@ -51,7 +51,7 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -117,7 +117,7 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         };
 
         var content = new FormUrlEncodedContent(formData);
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -178,21 +178,13 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    private string GetEndpointUrl(string? extraCredentials)
+    private string GetEndpointUrl(string? apiEndpointUrl)
     {
-        if (string.IsNullOrWhiteSpace(extraCredentials)) 
-            return "https://www.posnet.ykb.com/PosnetWebService/XML";
+        // Use ApiEndpointUrl from config if available, otherwise fallback to default
+        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
+            return apiEndpointUrl;
 
-        try
-        {
-            using var doc = JsonDocument.Parse(extraCredentials);
-            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
-            {
-                return urlProp.GetString() ?? "https://www.posnet.ykb.com/PosnetWebService/XML";
-            }
-        }
-        catch { }
-        
+        // Default fallback for Akbank
         return "https://www.posnet.ykb.com/PosnetWebService/XML";
     }
 

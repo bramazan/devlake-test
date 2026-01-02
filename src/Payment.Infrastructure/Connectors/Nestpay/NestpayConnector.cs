@@ -55,7 +55,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
@@ -167,9 +167,8 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         _logger.LogInformation(logBuilder.ToString());
 
         // 6. Send Request to Bank (Server-Side)
-        // Use the endpoint from config if available, otherwise default to production/test URL
-        var endpointUrl = GetEndpointUrl(config.ExtraCredentials);
-        endpointUrl = "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate";
+        // Use the 3DS endpoint from config if available, otherwise default to production/test URL
+        var endpointUrl = config.ThreeDSecureEndpointUrl ?? "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate";
         
         using var content = new FormUrlEncodedContent(formData);
         
@@ -296,7 +295,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
          var xmlRequest = SerializeToXml(cc5Request);
          var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-         var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+         var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
          
          var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
          httpRequest.Content = content;
@@ -334,7 +333,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         var xmlRequest = SerializeToXml(request);
         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ExtraCredentials);
+        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         httpRequest.Content = content;
 
@@ -355,21 +354,13 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         return routerData;
     }
 
-    private string GetEndpointUrl(string? extraCredentials)
+    private string GetEndpointUrl(string? apiEndpointUrl)
     {
-        if (string.IsNullOrWhiteSpace(extraCredentials)) 
-            return "https://entegrasyon.asseco-see.com.tr/fim/api";
+        // Use ApiEndpointUrl from config if available, otherwise fallback to default
+        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
+            return apiEndpointUrl;
 
-        try
-        {
-            using var doc = JsonDocument.Parse(extraCredentials);
-            if (doc.RootElement.TryGetProperty("endpointUrl", out var urlProp))
-            {
-                return urlProp.GetString() ?? "https://entegrasyon.asseco-see.com.tr/fim/api";
-            }
-        }
-        catch { }
-        
+        // Default fallback for Nestpay
         return "https://entegrasyon.asseco-see.com.tr/fim/api";
     }
 

@@ -15,11 +15,13 @@ public interface IAppDbContext
     DbSet<BankCommissionRate> BankCommissionRates { get; }
     DbSet<TransactionSplit> TransactionSplits { get; }
     DbSet<Connector> Connectors { get; }
+    DbSet<ConnectorConfiguration> ConnectorConfigurations { get; }
     DbSet<Address> Addresses { get; }
     DbSet<Buyer> Buyers { get; }
     DbSet<Card> Cards { get; }
     DbSet<TransactionHistory> TransactionHistories { get; }
     DbSet<City> Cities { get; }
+    DbSet<Currency> Currencies { get; }
     DbSet<TransactionDetails> TransactionDetails { get; }
     DbSet<BasketItem> BasketItems { get; }
     DbSet<ApiLog> ApiLogs { get; }

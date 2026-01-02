@@ -20,7 +20,11 @@ public class ConnectorConfiguration : BaseEntity, IAggregateRoot
     public string? Password { get; private set; }
     public string? TerminalId { get; private set; }
     public string? StoreId { get; private set; }
-    
+
+    // Endpoint URLs
+    public string? ApiEndpointUrl { get; private set; }
+    public string? ThreeDSecureEndpointUrl { get; private set; }
+
     // Flexible field for bank-specific parameters
     public string? ExtraCredentials { get; private set; }  // JSONB
     
@@ -41,6 +45,8 @@ public class ConnectorConfiguration : BaseEntity, IAggregateRoot
         string? password = null,
         string? terminalId = null,
         string? storeId = null,
+        string? apiEndpointUrl = null,
+        string? threeDSecureEndpointUrl = null,
         string? extraCredentials = null,
         bool isActive = true)
     {
@@ -53,6 +59,8 @@ public class ConnectorConfiguration : BaseEntity, IAggregateRoot
         Password = password;
         TerminalId = terminalId;
         StoreId = storeId;
+        ApiEndpointUrl = apiEndpointUrl;
+        ThreeDSecureEndpointUrl = threeDSecureEndpointUrl;
         ExtraCredentials = extraCredentials;
         IsActive = isActive;
     }
@@ -66,6 +74,8 @@ public class ConnectorConfiguration : BaseEntity, IAggregateRoot
         string? password,
         string? terminalId,
         string? storeId,
+        string? apiEndpointUrl,
+        string? threeDSecureEndpointUrl,
         string? extraCredentials,
         bool isActive)
     {
@@ -77,6 +87,8 @@ public class ConnectorConfiguration : BaseEntity, IAggregateRoot
         Password = password;
         TerminalId = terminalId;
         StoreId = storeId;
+        ApiEndpointUrl = apiEndpointUrl;
+        ThreeDSecureEndpointUrl = threeDSecureEndpointUrl;
         ExtraCredentials = extraCredentials;
         IsActive = isActive;
         UpdatedAt = DateTime.UtcNow;
