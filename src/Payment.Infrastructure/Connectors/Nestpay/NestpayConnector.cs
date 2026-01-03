@@ -270,26 +270,30 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         
          var cc5Request = new CC5Request
          {
+             // Zorunlu Alanlar
              Name = config.Username,
              Password = config.Password,
              ClientId = config.TerminalId,
              Type = "Auth",
+
+             // İşlem Bilgileri
              OrderId = routerData.Request.TransactionId,
              Currency = GetCurrencyCode(routerData.Request.Currency),
-             Total = routerData.Request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+             Total = routerData.Request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
+
+             // 3D Secure Alanları
+             Md = md,
+             PayerSecurityLevel = request.CallbackParameters.GetValueOrDefault("Eci"),
+             PayerTxnId = request.CallbackParameters.GetValueOrDefault("Xid"),
+             PayerAuthenticationCode = request.CallbackParameters.GetValueOrDefault("Cavv")
          };
-         
+
+         // Kart bilgileri varsa ekle
          if (request.Card != null) {
               cc5Request.Number = request.Card.Number;
               cc5Request.Expires = $"{request.Card.ExpireMonth}/{request.Card.ExpireYear}";
               cc5Request.Cvv2Val = request.Card.Cvv;
          }
-         
-         // Set 3D Secure Fields
-         cc5Request.Md = md;
-         cc5Request.PayerSecurityLevel =request.CallbackParameters.GetValueOrDefault("Eci");
-         cc5Request.PayerTxnId = request.CallbackParameters.GetValueOrDefault("Xid");
-         cc5Request.PayerAuthenticationCode = request.CallbackParameters.GetValueOrDefault("Cavv");
          
          // Serialize and Send
          var xmlRequest = SerializeToXml(cc5Request);
@@ -319,14 +323,19 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
         CancellationToken ct = default)
     {
+        // PostAuth (Capture) işlemi için CC5Request oluştur
+        // Not: Capture işlemlerinde müşteri bilgisi, adres veya sepet bilgisi gönderilmez
         var request = new CC5Request
         {
+            // Zorunlu Alanlar
             Name = routerData.ConnectorConfig.Username ?? string.Empty,
             Password = routerData.ConnectorConfig.Password ?? string.Empty,
             ClientId = routerData.ConnectorConfig.TerminalId ?? string.Empty,
-            OrderId = routerData.Request.ProviderTransactionId,
             Type = "PostAuth",
-            Total = routerData.Request.Amount.ToString("F2"),
+
+            // İşlem Bilgileri
+            OrderId = routerData.Request.ProviderTransactionId,
+            Total = routerData.Request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
             Currency = GetCurrencyCode(routerData.Request.Currency)
         };
 
