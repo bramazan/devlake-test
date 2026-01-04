@@ -1,4 +1,5 @@
 using Payment.Domain.Entities;
+using Payment.Domain.Models;
 using ContractV1 = Payment.Contract.V1.Payments;
 
 namespace Payment.Application.Interfaces;
@@ -12,14 +13,6 @@ public interface ITransactionBuilderService
     /// <summary>
     /// Builds a transaction entity from payment request data.
     /// </summary>
-    /// <param name="merchantId">Merchant ID</param>
-    /// <param name="connectorConfigId">Connector configuration ID</param>
-    /// <param name="request">Payment contract request</param>
-    /// <param name="cardEntity">Card entity</param>
-    /// <param name="maskedPan">Masked PAN</param>
-    /// <param name="bankCode">Bank code</param>
-    /// <param name="is3DSecure">Whether this is 3D Secure transaction</param>
-    /// <returns>Built Transaction entity</returns>
     Transaction BuildTransaction(
         Guid merchantId,
         Guid connectorConfigId,
@@ -30,13 +23,30 @@ public interface ITransactionBuilderService
         bool is3DSecure);
 
     /// <summary>
+    /// Builds a transaction entity from domain payment request data.
+    /// </summary>
+    Transaction BuildTransaction(
+        Guid merchantId,
+        Guid connectorConfigId,
+        Init3DPaymentRequest request,
+        Card cardEntity,
+        string maskedPan,
+        string? bankCode,
+        bool is3DSecure);
+
+    /// <summary>
     /// Adds basket items to the transaction.
     /// </summary>
-    /// <param name="transaction">Transaction entity</param>
-    /// <param name="basketItems">Basket items from request</param>
-    /// <param name="ct">Cancellation token</param>
     Task AddBasketItemsAsync(
         Transaction transaction,
         List<ContractV1.BasketItemDto>? basketItems,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Adds basket items to the transaction from domain model.
+    /// </summary>
+    Task AddBasketItemsAsync(
+        Transaction transaction,
+        IList<BasketItemInfo>? basketItems,
         CancellationToken ct = default);
 }

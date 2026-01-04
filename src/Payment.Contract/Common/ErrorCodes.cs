@@ -8,6 +8,7 @@ public static class ErrorCodes
     public const string ValidationError = "VALIDATION_ERROR";
     public const string SystemError = "SYSTEM_ERROR";
     public const string ConfigurationError = "CONFIGURATION_ERROR";
+    public const string NoConnectorAvailable = "NO_CONNECTOR_AVAILABLE";
 
     // Payment
     public const string PaymentInsufficientFunds = "PAYMENT_INSUFFICIENT_FUNDS";

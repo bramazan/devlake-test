@@ -42,12 +42,14 @@ public static class DependencyInjection
         services.AddScoped<IInstallmentService, InstallmentService>();
         services.AddScoped<IBinService, BinService>();
         services.AddScoped<ICardService, CardService>();
+        services.AddScoped<ICurrencyService, CurrencyService>(); // Database-backed currency conversion
 
         // SOLID Refactoring Services - Centralized business logic
         services.AddScoped<IMerchantContextService, MerchantContextService>();
         services.AddScoped<IConnectorSelectionService, ConnectorSelectionService>();
         services.AddScoped<IBuyerManagementService, BuyerManagementService>();
         services.AddScoped<ITransactionBuilderService, TransactionBuilderService>();
+        services.AddScoped<IThreeDSecureService, ThreeDSecureService>();
 
         // Routing
         services.AddScoped<IPaymentRouter, Payment.Infrastructure.Routing.PaymentRouter>();
@@ -109,13 +111,6 @@ public static class DependencyInjection
             .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Nestpay"))
             .AddPolicyHandlerFromRegistry("Nestpay-Retry")
             .AddPolicyHandlerFromRegistry("Nestpay-CB");
-
-        services.AddScoped<Payment.Infrastructure.Connectors.Halkbank.HalkbankTransformer>();
-        services.AddHttpClient<Payment.Infrastructure.Connectors.Halkbank.HalkbankConnector>()
-            .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Halkbank"))
-            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Halkbank"))
-            .AddPolicyHandlerFromRegistry("Halkbank-Retry")
-            .AddPolicyHandlerFromRegistry("Halkbank-CB");
 
         services.AddScoped<Payment.Infrastructure.Connectors.IsBank.IsBankTransformer>();
         services.AddHttpClient<Payment.Infrastructure.Connectors.IsBank.IsBankConnector>()

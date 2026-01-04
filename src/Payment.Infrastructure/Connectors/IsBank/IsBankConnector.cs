@@ -1,29 +1,31 @@
 using System.Text;
-using System.Text.Json;
-using System.Xml;
-using System.Xml.Serialization;
+using Microsoft.Extensions.Logging;
 using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
 using Payment.Domain.Models.ThreeDSecure;
+using Payment.Infrastructure.Connectors.Base;
 using Payment.Infrastructure.Connectors.IsBank.Models;
 
 namespace Payment.Infrastructure.Connectors.IsBank;
 
-public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
+public class IsBankConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector
 {
-    private readonly HttpClient _httpClient;
     private readonly IsBankTransformer _transformer;
 
-    public IsBankConnector(HttpClient httpClient, IsBankTransformer transformer)
+    public IsBankConnector(
+        HttpClient httpClient, 
+        IsBankTransformer transformer, 
+        ILogger<IsBankConnector> logger,
+        ICurrencyService currencyService)
+        : base(httpClient, logger, currencyService)
     {
-        _httpClient = httpClient;
         _transformer = transformer;
     }
 
     public override Guid ConnectorConfigId => Guid.Empty;
     public override string ConnectorName => "IsBank";
-    public override ConnectorType ConnectorType => ConnectorType.IsBankVPOS; // Using existing IsBankVPOS enum
+    public override ConnectorType ConnectorType => ConnectorType.IsBankVPOS;
     public override IReadOnlyList<string> SupportedCurrencies => new[] { "TRY", "USD", "EUR" };
     public override IReadOnlyList<string> SupportedCardBrands => new[] { "Visa", "MasterCard", "Troy" };
     public override IReadOnlyList<int> SupportedInstallments => new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
@@ -31,43 +33,21 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
     public override int RetryCount => 3;
     public override bool IsActive => true;
 
-    public override Task<HealthCheckResult> CheckHealthAsync(CancellationToken ct = default)
-    {
-        return Task.FromResult(new HealthCheckResult
-        {
-            IsHealthy = true,
-            Message = "IsBank connector is healthy",
-            ConnectorName = ConnectorName,
-            CheckedAt = DateTime.UtcNow
-        });
-    }
+    // CheckHealthAsync inherited from XmlConnectorBase
 
     public async Task<PaymentRouterData<PaymentRequest, PaymentResponse>> ProcessPaymentAsync(
         PaymentRouterData<PaymentRequest, PaymentResponse> routerData,
         CancellationToken ct = default)
     {
         var request = _transformer.TransformRequest(routerData.Request, routerData.ConnectorConfig);
-        
-        var xmlRequest = SerializeToXml(request);
-        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
+        var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for IsBank connector");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-        httpRequest.Content = content;
-
-        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
-        {
-             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-#if NET6_0_OR_GREATER
-             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
-#endif
-        }
-
-        var response = await _httpClient.SendAsync(httpRequest, ct);
-        var responseContent = await response.Content.ReadAsStringAsync(ct);
+        Guid.TryParse(routerData.Request.TransactionId, out var txId);
+        var responseContent = await SendXmlRequestAsync(request, endpointUrl, txId, ct);
 
         var isBankResponse = DeserializeFromXml<IsBankResponse>(responseContent);
-        var paymentResponse = _transformer.TransformResponse(isBankResponse, routerData.Request);
+        var paymentResponse = _transformer.TransformResponse(isBankResponse!, routerData.Request);
 
         routerData.Response = paymentResponse;
         return routerData;
@@ -117,24 +97,14 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
               <OrderId>{routerData.Request.ProviderTransactionId}</OrderId>
               <Type>PostAuth</Type>
               <Total>{routerData.Request.Amount:F2}</Total>
-              <Currency>{MapCurrencyCode(routerData.Request.Currency)}</Currency>
+              <Currency>{GetNumericCurrencyCode(routerData.Request.Currency)}</Currency>
             </CC5Request>";
 
-        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
-        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-        httpRequest.Content = content;
+        var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for IsBank connector");
 
-        if (Guid.TryParse(routerData.FlowId, out var txId))
-        {
-             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-#if NET6_0_OR_GREATER
-             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
-#endif
-        }
-
-        var response = await _httpClient.SendAsync(httpRequest, ct); // _httpClient.PostAsync(endpointUrl, content, ct);
-        var responseContent = await response.Content.ReadAsStringAsync(ct);
+        Guid.TryParse(routerData.FlowId, out var txId);
+        var responseContent = await SendRawRequestAsync(xmlRequest, "application/xml", endpointUrl, txId, ct);
 
         var captureResponse = ParseIsBankCaptureResponse(responseContent, routerData.Request.Amount);
         routerData.Response = captureResponse;
@@ -170,7 +140,7 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         };
     }
 
-    private string MapErrorCode(string procReturnCode) => procReturnCode switch
+    private static string MapErrorCode(string procReturnCode) => procReturnCode switch
     {
         "00" => "SUCCESS",
         "51" => "INSUFFICIENT_FUNDS",
@@ -179,56 +149,4 @@ public class IsBankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         _ => "UNKNOWN_ERROR"
     };
 
-    private string MapCurrencyCode(string currency) => currency switch
-    {
-        "TRY" => "949",
-        "USD" => "840",
-        "EUR" => "978",
-        _ => "949"
-    };
-
-    private string? ExtractXmlValue(string xml, string tagName)
-    {
-        var pattern = $"<{tagName}>([^<]+)</{tagName}>";
-        var match = System.Text.RegularExpressions.Regex.Match(xml, pattern);
-        return match.Success ? match.Groups[1].Value : null;
-    }
-
-    private string GetEndpointUrl(string? apiEndpointUrl)
-    {
-        // Use ApiEndpointUrl from config if available, otherwise fallback to default
-        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
-            return apiEndpointUrl;
-
-        // Default fallback for IsBank
-        return "https://trkvpos.isbank.com.tr/fim/api";
-    }
-
-    private string SerializeToXml<T>(T obj)
-    {
-        var settings = new XmlWriterSettings
-        {
-            OmitXmlDeclaration = true,
-            Indent = false,
-            Encoding = new UTF8Encoding(false)
-        };
-
-        var namespaces = new XmlSerializerNamespaces();
-        namespaces.Add("", "");
-
-        using var stringWriter = new StringWriter();
-        using var xmlWriter = XmlWriter.Create(stringWriter, settings);
-        
-        var serializer = new XmlSerializer(typeof(T));
-        serializer.Serialize(xmlWriter, obj, namespaces);
-        
-        return stringWriter.ToString();
-    }
-
-    private T DeserializeFromXml<T>(string xml)
-    {
-        var serializer = new XmlSerializer(typeof(T));
-        using var stringReader = new StringReader(xml);
-        return (T)serializer.Deserialize(stringReader)!;
-    }
 }

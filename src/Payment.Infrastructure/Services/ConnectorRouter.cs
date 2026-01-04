@@ -30,21 +30,22 @@ public class ConnectorRouter : IConnectorRouter
 
         IPaymentConnector connector = config.Connector.Type switch
         {
+            // Nestpay-based connectors (uses NestpayConnector implementation)
             Domain.Enums.ConnectorType.Nestpay or
-            Domain.Enums.ConnectorType.AkbankNestpay or
-            Domain.Enums.ConnectorType.HalkbankNestpay or
-            Domain.Enums.ConnectorType.TFKBNestpay or
-            Domain.Enums.ConnectorType.AnadoluNestpay => _serviceProvider.GetRequiredService<NestpayConnector>(),
-            
-            Domain.Enums.ConnectorType.Halkbank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Halkbank.HalkbankConnector>(),
-            
+            Domain.Enums.ConnectorType.TFKBNestpay => _serviceProvider.GetRequiredService<NestpayConnector>(),
+
+            // Bank-specific implementations
             Domain.Enums.ConnectorType.IsBankVPOS => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.IsBank.IsBankConnector>(),
 
             Domain.Enums.ConnectorType.Anadolubank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankConnector>(),
 
             Domain.Enums.ConnectorType.Akbank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Akbank.AkbankConnector>(),
 
+            Domain.Enums.ConnectorType.Halkbank => _serviceProvider.GetRequiredService<NestpayConnector>(),
+
             Domain.Enums.ConnectorType.Vakifbank => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.Vakifbank.VakifbankConnector>(),
+
+            Domain.Enums.ConnectorType.DenizBankVPOS => _serviceProvider.GetRequiredService<Payment.Infrastructure.Connectors.DenizBank.DenizBankConnector>(),
 
             _ => _serviceProvider.GetRequiredService<SimulatedPaymentConnector>()
         };

@@ -4,16 +4,16 @@ public enum ConnectorType
 {
     // Nestpay tabanlı bankalar
     Nestpay,           // Genel Nestpay entegrasyonu
-    AkbankNestpay,     // Akbank
-    HalkbankNestpay,   // Halkbank
+    Akbank,            // Akbank (uses Nestpay protocol)
+    Halkbank,          // Halkbank (uses Nestpay protocol)
     TFKBNestpay,       // Türkiye Finans Katılım Bankası
-    AnadoluNestpay,    // Anadolubank
+    Anadolubank,       // Anadolubank (uses Nestpay protocol)
     
     // Garanti (GVP - Garanti Virtual POS)
     GarantiVPOS,       // Garanti BBVA
     
     // VakıfBank
-    VakifBankVPOS,     // VakıfBank VPOS724
+    Vakifbank,         // VakıfBank VPOS724 (renamed from VakifBankVPOS for consistency)
     
     // İş Bankası
     IsBankVPOS,        // İşbank Sanal POS
@@ -29,10 +29,6 @@ public enum ConnectorType
     ZiraatVPOS,        // Ziraat Bankası
     KuveytTurkVPOS,    // Kuveyt Türk
     EnparaVPOS,        // Enpara (QNB)
-    Halkbank,          // Halkbank
-    Anadolubank,       // Anadolubank
-    Akbank,            // Akbank
-    Vakifbank,         // Vakifbank
 
     // Genel
     Custom             // Özel entegrasyonlar

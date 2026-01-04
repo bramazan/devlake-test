@@ -1,23 +1,25 @@
 using System.Text;
-using System.Text.Json;
-using System.Xml;
-using System.Xml.Serialization;
+using Microsoft.Extensions.Logging;
 using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
 using Payment.Domain.Models.ThreeDSecure;
+using Payment.Infrastructure.Connectors.Base;
 using Payment.Infrastructure.Connectors.Akbank.Models;
 
 namespace Payment.Infrastructure.Connectors.Akbank;
 
-public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
+public class AkbankConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector
 {
-    private readonly HttpClient _httpClient;
     private readonly AkbankTransformer _transformer;
 
-    public AkbankConnector(HttpClient httpClient, AkbankTransformer transformer)
+    public AkbankConnector(
+        HttpClient httpClient, 
+        AkbankTransformer transformer, 
+        ILogger<AkbankConnector> logger,
+        ICurrencyService currencyService)
+        : base(httpClient, logger, currencyService)
     {
-        _httpClient = httpClient;
         _transformer = transformer;
     }
 
@@ -31,43 +33,21 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
     public override int RetryCount => 3;
     public override bool IsActive => true;
 
-    public override Task<HealthCheckResult> CheckHealthAsync(CancellationToken ct = default)
-    {
-        return Task.FromResult(new HealthCheckResult
-        {
-            IsHealthy = true,
-            Message = "Akbank connector is healthy",
-            ConnectorName = ConnectorName,
-            CheckedAt = DateTime.UtcNow
-        });
-    }
+    // CheckHealthAsync inherited from XmlConnectorBase
 
     public async Task<PaymentRouterData<PaymentRequest, PaymentResponse>> ProcessPaymentAsync(
         PaymentRouterData<PaymentRequest, PaymentResponse> routerData,
         CancellationToken ct = default)
     {
         var request = _transformer.TransformRequest(routerData.Request, routerData.ConnectorConfig);
-        
-        var xmlRequest = SerializeToXml(request);
-        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
+        var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for Akbank connector");
 
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-        httpRequest.Content = content;
-
-        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
-        {
-             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-#if NET6_0_OR_GREATER
-             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
-#endif
-        }
-
-        var response = await _httpClient.SendAsync(httpRequest, ct);
-        var responseContent = await response.Content.ReadAsStringAsync(ct);
+        Guid.TryParse(routerData.Request.TransactionId, out var txId);
+        var responseContent = await SendXmlRequestAsync(request, endpointUrl, txId, ct);
 
         var akbankResponse = DeserializeFromXml<AkbankResponse>(responseContent);
-        var paymentResponse = _transformer.TransformResponse(akbankResponse, routerData.Request);
+        var paymentResponse = _transformer.TransformResponse(akbankResponse!, routerData.Request);
 
         routerData.Response = paymentResponse;
         return routerData;
@@ -117,20 +97,11 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         };
 
         var content = new FormUrlEncodedContent(formData);
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
-        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-        httpRequest.Content = content;
+        var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for Akbank connector");
 
-        if (Guid.TryParse(routerData.FlowId, out var txId))
-        {
-             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-#if NET6_0_OR_GREATER
-             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
-#endif
-        }
-
-        var response = await _httpClient.SendAsync(httpRequest, ct);
-        var responseContent = await response.Content.ReadAsStringAsync(ct);
+        Guid.TryParse(routerData.FlowId, out var txId);
+        var responseContent = await SendRawRequestAsync(await content.ReadAsStringAsync(ct), "application/x-www-form-urlencoded", endpointUrl, txId, ct);
 
         // Parse response (Akbank returns key-value pairs or JSON)
         var captureResponse = ParseAkbankCaptureResponse(responseContent, routerData.Request.Amount);
@@ -178,49 +149,11 @@ public class AkbankConnector : PaymentConnectorBase, IPaymentConnector, IPreAuth
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    private string GetEndpointUrl(string? apiEndpointUrl)
-    {
-        // Use ApiEndpointUrl from config if available, otherwise fallback to default
-        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
-            return apiEndpointUrl;
-
-        // Default fallback for Akbank
-        return "https://www.posnet.ykb.com/PosnetWebService/XML";
-    }
-
-    private string MapAkbankErrorCode(string respCode) => respCode switch
+    private static string MapAkbankErrorCode(string respCode) => respCode switch
     {
         "00" => "SUCCESS",
         "51" => "INSUFFICIENT_FUNDS",
         "99" => "SYSTEM_ERROR",
         _ => "UNKNOWN_ERROR"
     };
-
-    private string SerializeToXml<T>(T obj)
-    {
-        var settings = new XmlWriterSettings
-        {
-            OmitXmlDeclaration = true,
-            Indent = false,
-            Encoding = new UTF8Encoding(false)
-        };
-
-        var namespaces = new XmlSerializerNamespaces();
-        namespaces.Add("", "");
-
-        using var stringWriter = new StringWriter();
-        using var xmlWriter = XmlWriter.Create(stringWriter, settings);
-        
-        var serializer = new XmlSerializer(typeof(T));
-        serializer.Serialize(xmlWriter, obj, namespaces);
-        
-        return stringWriter.ToString();
-    }
-
-    private T DeserializeFromXml<T>(string xml)
-    {
-        var serializer = new XmlSerializer(typeof(T));
-        using var stringReader = new StringReader(xml);
-        return (T)serializer.Deserialize(stringReader)!;
-    }
 }

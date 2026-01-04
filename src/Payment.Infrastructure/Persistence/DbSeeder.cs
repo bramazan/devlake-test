@@ -68,45 +68,48 @@ public static class DbSeeder
 
         // Nestpay Config
         configs.Add(new ConnectorConfiguration(
-            nestpayConn.Id, "Nestpay Test", ConnectorMode.Test, 
+            nestpayConn.Id, "Nestpay Test", ConnectorMode.Test,
             username: "test_user", password: "test_password", terminalId: "test_terminal", storeId: "test_store",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://entegrasyon.asseco-see.com.tr/fim/api" })));
+            apiEndpointUrl: "https://entegrasyon.asseco-see.com.tr/fim/api",
+            threeDSecureEndpointUrl: "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate"));
 
         // IsBank Config
         configs.Add(new ConnectorConfiguration(
             isConn.Id, "IsBank Test", ConnectorMode.Test,
             username: "is_user", password: "is_password", terminalId: "7000679", storeId: "7000679",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://spos.isbank.com.tr/fim/api" })));
+            apiEndpointUrl: "https://trkvpos.isbank.com.tr/fim/api",
+            threeDSecureEndpointUrl: "https://trkvpos.isbank.com.tr/fim/est3Dgate"));
 
         // Akbank Config
         configs.Add(new ConnectorConfiguration(
             akConn.Id, "Akbank Test", ConnectorMode.Test,
             username: "ak_user", password: "ak_password", terminalId: "ak_term", storeId: "ak_store",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://www.sanalakpos.com/fim/api" })));
+            apiEndpointUrl: "https://www.posnet.ykb.com/PosnetWebService/XML"));
 
         // Vakifbank Config
         configs.Add(new ConnectorConfiguration(
             vakifConn.Id, "Vakifbank Test", ConnectorMode.Test,
             username: "vakif_user", password: "vakif_password", terminalId: "vakif_term", storeId: "vakif_store",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx" })));
+            apiEndpointUrl: "https://onlineodeme.vakifbank.com.tr:4443/VposService/v3/Vposreq.aspx"));
 
-        // Halkbank Config
+        // Halkbank Config (Uses Nestpay protocol)
         configs.Add(new ConnectorConfiguration(
             halkConn.Id, "Halkbank Test", ConnectorMode.Test,
             username: "500122012api", password: "TestTest1234.", terminalId: "500100000", storeId: "500100000",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://entegrasyon.asseco-see.com.tr/fim/api" })));
+            apiEndpointUrl: "https://entegrasyon.asseco-see.com.tr/fim/api",
+            threeDSecureEndpointUrl: "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate"));
 
         // DenizBank Config
         configs.Add(new ConnectorConfiguration(
             denizConn.Id, "DenizBank Test", ConnectorMode.Test,
             username: "deniz_user", password: "deniz_password", terminalId: "deniz_term", storeId: "deniz_store",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://sanalpos.denizbank.com.tr/fim/api" })));
+            apiEndpointUrl: "https://inter-vpos.com.tr/mpi/3dgate"));
 
         // Anadolubank Config
         configs.Add(new ConnectorConfiguration(
             anadoluConn.Id, "Anadolubank Test", ConnectorMode.Test,
             username: "anadolu_user", password: "anadolu_password", terminalId: "anadolu_term", storeId: "anadolu_store",
-            extraCredentials: JsonSerializer.Serialize(new { endpointUrl = "https://sanalpos.anadolubank.com.tr/fim/api" })));
+            apiEndpointUrl: "https://api.anadolubank.com.tr/vpos"));
 
         await context.ConnectorConfigurations.AddRangeAsync(configs);
         await context.SaveChangesAsync();

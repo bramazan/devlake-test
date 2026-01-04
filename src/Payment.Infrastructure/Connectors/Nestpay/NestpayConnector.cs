@@ -1,28 +1,27 @@
 using System.Text;
 using System.Text.Json;
-using System.Xml;
-using System.Xml.Serialization;
 using Microsoft.Extensions.Logging;
 using Payment.Domain.Enums;
 using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
 using Payment.Domain.Models.ThreeDSecure;
+using Payment.Infrastructure.Connectors.Base;
 using Payment.Infrastructure.Connectors.Nestpay.Models;
 
 namespace Payment.Infrastructure.Connectors.Nestpay;
 
-public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAuthConnector
-
+public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector
 {
-    private readonly HttpClient _httpClient;
     private readonly NestpayTransformer _transformer;
-    private readonly ILogger<NestpayConnector> _logger;
 
-    public NestpayConnector(HttpClient httpClient, NestpayTransformer transformer, ILogger<NestpayConnector> logger)
+    public NestpayConnector(
+        HttpClient httpClient, 
+        NestpayTransformer transformer, 
+        ILogger<NestpayConnector> logger,
+        ICurrencyService currencyService)
+        : base(httpClient, logger, currencyService)
     {
-        _httpClient = httpClient;
         _transformer = transformer;
-        _logger = logger;
     }
 
     public override Guid ConnectorConfigId => Guid.Empty; // Not used in this context
@@ -35,47 +34,21 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
     public override int RetryCount => 3;
     public override bool IsActive => true;
 
-    public override Task<HealthCheckResult> CheckHealthAsync(CancellationToken ct = default)
-    {
-        return Task.FromResult(new HealthCheckResult
-        {
-            IsHealthy = true,
-            Message = "Nestpay connector is healthy",
-            ConnectorName = ConnectorName,
-            CheckedAt = DateTime.UtcNow
-        });
-    }
+    // CheckHealthAsync inherited from XmlConnectorBase with default implementation
 
     public async Task<PaymentRouterData<PaymentRequest, PaymentResponse>> ProcessPaymentAsync(
         PaymentRouterData<PaymentRequest, PaymentResponse> routerData,
         CancellationToken ct = default)
     {
         var request = _transformer.TransformRequest(routerData.Request, routerData.ConnectorConfig);
+        var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for Nestpay connector");
         
-        var xmlRequest = SerializeToXml(request);
-        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
-        
-        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-        httpRequest.Content = content;
-        
-        if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
-        {
-            // Use Header for reliable propagation across middleware/handlers
-            httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-            
-            // Also keep Options for debug or if header is stripped
-#if NET6_0_OR_GREATER
-            httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
-#endif
-        }
-
-        var response = await _httpClient.SendAsync(httpRequest, ct);
-        var responseContent = await response.Content.ReadAsStringAsync(ct);
+        Guid.TryParse(routerData.Request.TransactionId, out var txId);
+        var responseContent = await SendXmlRequestAsync(request, endpointUrl, txId, ct);
 
         var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
-        var paymentResponse = _transformer.TransformResponse(cc5Response, routerData.Request);
+        var paymentResponse = _transformer.TransformResponse(cc5Response!, routerData.Request);
 
         routerData.Response = paymentResponse;
         return routerData;
@@ -120,7 +93,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
             { "rnd", rnd },
             { "storetype", "3d_pay_hosting" },
             { "TranType", tranType },
-            { "currency", GetCurrencyCode(request.Currency) },
+            { "currency", GetNumericCurrencyCode(request.Currency) },
             { "encoding", "UTF-8" },
             { "lang", "tr" },
             
@@ -149,8 +122,8 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         // Only 'encoding' and 'hash' are EXCLUDED from hash calculation
         var (hash, hashPlainText) = NestPayHashHelper.CalculateHashV3WithPlainText(formData, storeKey);
         
-        _logger.LogInformation("Nestpay Hash v3 Plain Text (alphabetically sorted): {PlainText}", hashPlainText);
-        _logger.LogInformation("Nestpay Hash v3 Calculated Hash: {Hash}", hash);
+        Logger.LogInformation("Nestpay Hash v3 Plain Text (alphabetically sorted): {PlainText}", hashPlainText);
+        Logger.LogInformation("Nestpay Hash v3 Calculated Hash: {Hash}", hash);
         
         // 5. Add hash to form data AFTER calculation (hash is excluded from hash calculation)
         formData["hash"] = hash;
@@ -164,15 +137,15 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         {
             logBuilder.AppendLine($"{kvp.Key}:{kvp.Value}");
         }
-        _logger.LogInformation(logBuilder.ToString());
+        Logger.LogInformation(logBuilder.ToString());
 
         // 6. Send Request to Bank (Server-Side)
-        // Use the 3DS endpoint from config if available, otherwise default to production/test URL
-        var endpointUrl = config.ThreeDSecureEndpointUrl ?? "https://entegrasyon.asseco-see.com.tr/fim/est3Dgate";
+        var endpointUrl = config.ThreeDSecureEndpointUrl
+            ?? throw new InvalidOperationException("3D Secure endpoint URL is not configured for Nestpay connector");
         
         using var content = new FormUrlEncodedContent(formData);
         
-        var response = await _httpClient.PostAsync(endpointUrl, content, ct);
+        var response = await HttpClient.PostAsync(endpointUrl, content, ct);
         var responseHtml = await response.Content.ReadAsStringAsync(ct);
 
         routerData.Response = new ThreeDSecureInitResponse
@@ -278,7 +251,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
 
              // İşlem Bilgileri
              OrderId = routerData.Request.TransactionId,
-             Currency = GetCurrencyCode(routerData.Request.Currency),
+             Currency = GetNumericCurrencyCode(routerData.Request.Currency),
              Total = routerData.Request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
 
              // 3D Secure Alanları
@@ -296,24 +269,14 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
          }
          
          // Serialize and Send
-         var xmlRequest = SerializeToXml(cc5Request);
-         var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-
-         var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
+         var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for Nestpay connector");
          
-         var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-         httpRequest.Content = content;
-         
-         if (Guid.TryParse(routerData.Request.TransactionId, out var txId))
-         {
-            httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-         }
-
-          var response = await _httpClient.SendAsync(httpRequest, ct);
-          var responseContent = await response.Content.ReadAsStringAsync(ct);
+         Guid.TryParse(routerData.Request.TransactionId, out var txId);
+         var responseContent = await SendXmlRequestAsync(cc5Request, endpointUrl, txId, ct);
 
           var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
-          var paymentResponse = _transformer.TransformResponse(cc5Response, new PaymentRequest()); // Empty request effectively as we don't have original payment request here
+          var paymentResponse = _transformer.TransformResponse(cc5Response!, new PaymentRequest());
 
           routerData.Response = paymentResponse;
           return routerData;
@@ -336,42 +299,22 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
             // İşlem Bilgileri
             OrderId = routerData.Request.ProviderTransactionId,
             Total = routerData.Request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
-            Currency = GetCurrencyCode(routerData.Request.Currency)
+            Currency = GetNumericCurrencyCode(routerData.Request.Currency)
         };
 
-        var xmlRequest = SerializeToXml(request);
-        var content = new StringContent(xmlRequest, Encoding.UTF8, "application/xml");
-
-        var endpointUrl = GetEndpointUrl(routerData.ConnectorConfig.ApiEndpointUrl);
-        var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
-        httpRequest.Content = content;
-
-        if (Guid.TryParse(routerData.FlowId, out var txId))
-        {
-             httpRequest.Headers.Add("X-Transaction-Id", txId.ToString());
-#if NET6_0_OR_GREATER
-             httpRequest.Options.Set(Payment.Infrastructure.Services.Monitoring.HttpLogContext.TransactionIdKey, txId);
-#endif
-        }
-
-        var response = await _httpClient.SendAsync(httpRequest, ct);
-        var responseContent = await response.Content.ReadAsStringAsync(ct);
+        var endpointUrl = routerData.ConnectorConfig.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for Nestpay connector");
+        
+        Guid.TryParse(routerData.FlowId, out var txId);
+        var responseContent = await SendXmlRequestAsync(request, endpointUrl, txId, ct);
 
         var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
 
-        routerData.Response = TransformCaptureResponse(cc5Response, routerData.Request.Amount);
+        routerData.Response = TransformCaptureResponse(cc5Response!, routerData.Request.Amount);
         return routerData;
     }
 
-    private string GetEndpointUrl(string? apiEndpointUrl)
-    {
-        // Use ApiEndpointUrl from config if available, otherwise fallback to default
-        if (!string.IsNullOrWhiteSpace(apiEndpointUrl))
-            return apiEndpointUrl;
-
-        // Default fallback for Nestpay
-        return "https://entegrasyon.asseco-see.com.tr/fim/api";
-    }
+    #region Private Helper Methods
 
     private CaptureResponse TransformCaptureResponse(CC5Response cc5Response, decimal requestedAmount)
     {
@@ -398,7 +341,7 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         };
     }
 
-    private string MapErrorCode(string procReturnCode) => procReturnCode switch
+    private static string MapErrorCode(string? procReturnCode) => procReturnCode switch
     {
         "00" => "SUCCESS",
         "51" => "INSUFFICIENT_FUNDS",
@@ -407,39 +350,5 @@ public class NestpayConnector : PaymentConnectorBase, IPaymentConnector, IPreAut
         _ => "UNKNOWN_ERROR"
     };
 
-    private string GetCurrencyCode(string currency) => currency switch
-    {
-        "TRY" => "949",
-        "USD" => "840",
-        "EUR" => "978",
-        _ => "949" // Default to TRY
-    };
-
-    private string SerializeToXml<T>(T obj)
-    {
-        var settings = new XmlWriterSettings
-        {
-            OmitXmlDeclaration = true,
-            Indent = false,
-            Encoding = new UTF8Encoding(false) // No BOM
-        };
-
-        var namespaces = new XmlSerializerNamespaces();
-        namespaces.Add("", ""); // Remove namespaces
-
-        using var stringWriter = new StringWriter();
-        using var xmlWriter = XmlWriter.Create(stringWriter, settings);
-        
-        var serializer = new XmlSerializer(typeof(T));
-        serializer.Serialize(xmlWriter, obj, namespaces);
-        
-        return stringWriter.ToString();
-    }
-
-    private T DeserializeFromXml<T>(string xml)
-    {
-        var serializer = new XmlSerializer(typeof(T));
-        using var stringReader = new StringReader(xml);
-        return (T)serializer.Deserialize(stringReader)!;
-    }
+    #endregion
 }

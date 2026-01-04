@@ -110,3 +110,7 @@ __pycache__/
 
 # Visual Studio Code
 .vscode/
+
+# Backup files
+*.bak
+*.backup
