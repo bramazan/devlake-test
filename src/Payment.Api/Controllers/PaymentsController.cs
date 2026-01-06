@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Payment.Api.Extensions;
 using Payment.Application.Features.Payments.Commands.Complete3DSecure;
 using Payment.Application.Features.Payments.Commands.ConfirmDcc;
 using Payment.Application.Features.Payments.Commands.CreatePayment;
@@ -53,15 +54,7 @@ public class PaymentsController : ControllerBase
     {
         var command = new InitThreeDSecureCommand(id, request);
         var result = await _mediator.Send(command, ct);
-        
-        if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
-        
-        return Ok(result.Value);
+        return result.ToActionResult();
     }
 
     /// <summary>
@@ -75,15 +68,7 @@ public class PaymentsController : ControllerBase
     {
         var command = new Application.Features.Payments.Commands.Init3DPayment.Init3DPaymentCommand(request);
         var result = await _mediator.Send(command, ct);
-        
-        if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
-        
-        return Ok(result.Value);
+        return result.ToActionResult();
     }
 
     /// <summary>
@@ -98,15 +83,7 @@ public class PaymentsController : ControllerBase
     {
         var command = new Complete3DSecureCommand(id);
         var result = await _mediator.Send(command, ct);
-        
-        if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
-        
-        return Ok(result.Value);
+        return result.ToActionResult();
     }
 
     /// <summary>
@@ -123,11 +100,7 @@ public class PaymentsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         
         if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
+            return result.ToActionResult();
         
         return Ok(new { Accepted = result.Value });
     }
@@ -147,15 +120,7 @@ public class PaymentsController : ControllerBase
             request.Metadata);
 
         var result = await _mediator.Send(command, ct);
-
-        if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
-
-        return Ok(result.Value);
+        return result.ToActionResult();
     }
 
     /// <summary>
@@ -174,15 +139,7 @@ public class PaymentsController : ControllerBase
             request.Metadata);
 
         var result = await _mediator.Send(command, ct);
-
-        if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
-
-        return Ok(result.Value);
+        return result.ToActionResult();
     }
 
     /// <summary>
@@ -202,14 +159,6 @@ public class PaymentsController : ControllerBase
             request.Metadata);
 
         var result = await _mediator.Send(command, ct);
-
-        if (!result.IsSuccess)
-        {
-            return result.ErrorCategory == "NotFound" 
-                ? NotFound(new { ErrorCode = result.ErrorCode, Message = result.Error }) 
-                : BadRequest(new { ErrorCode = result.ErrorCode, Message = result.Error });
-        }
-
-        return Ok(result.Value);
+        return result.ToActionResult();
     }
 }

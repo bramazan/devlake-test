@@ -8,6 +8,7 @@ using Payment.Domain.Models.ThreeDSecure;
 using Payment.Infrastructure.Connectors.Base;
 using Payment.Infrastructure.Connectors.Nestpay.Models;
 
+
 namespace Payment.Infrastructure.Connectors.Nestpay;
 
 public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector
@@ -92,17 +93,11 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
             { "failUrl", failUrl },
             { "rnd", rnd },
             { "storetype", "3d_pay_hosting" },
-            { "TranType", tranType },
+            { "islemtipi", tranType },
             { "currency", GetNumericCurrencyCode(request.Currency) },
             { "encoding", "UTF-8" },
             { "lang", "tr" },
-            
-            // Optional parameters - include with empty value for hash calculation
-            { "BillToCompany", "" },  // Not used, but required for hash
-            { "BillToName", "" },     // Not used, but required for hash
-            { "callbackUrl", okUrl }, // Use same as okUrl
-            { "Instalment", installment }, // Empty string if no installment
-            { "refreshtime", "" },    // Not used, but required for hash
+            { "instalment", installment }, // Empty string if no installment
         };
 
         // Add Card Data if available (must be included in hash calculation)
@@ -158,13 +153,6 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
         return routerData;
     }
 
-    public async Task<PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse>> Complete3DSecureAsync(
-        PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse> routerData,
-        CancellationToken ct = default)
-    {
-         return await Task.FromResult(routerData); // Placeholder to make it compile while I fix logic below
-    }
-
     public Task<ThreeDSecureVerificationResult> Verify3DSecureCallbackAsync(
         ThreeDSecureCallbackData callbackData,
         CancellationToken ct = default)
@@ -199,10 +187,10 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
         });
     }
 
-    // Re-implementing Complete3DSecureAsync correctly
-    async Task<PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse>> IPaymentConnector.Complete3DSecureAsync(
+    // Complete3DSecureAsync implementation
+    public async Task<PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse>> Complete3DSecureAsync(
         PaymentRouterData<ThreeDSecureCompleteRequest, PaymentResponse> routerData,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         var request = routerData.Request;
         var config = routerData.ConnectorConfig;

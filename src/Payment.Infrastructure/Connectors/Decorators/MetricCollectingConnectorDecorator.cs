@@ -43,7 +43,7 @@ public class MetricCollectingConnectorDecorator : IPaymentConnector
         catch
         {
             success = false;
-            throw; // Preserve stack trace
+            throw;
         }
         finally
         {

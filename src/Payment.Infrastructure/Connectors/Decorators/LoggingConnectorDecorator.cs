@@ -49,7 +49,6 @@ public class LoggingConnectorDecorator : IPaymentConnector
         var stopwatch = Stopwatch.StartNew();
         var correlationId = Guid.NewGuid().ToString(); 
 
-        // Extract TransactionId from Metadata
         Guid? transactionId = null;
         if (routerData.ConnectorMetadata.TryGetValue("TransactionId", out var tIdObj) 
             && Guid.TryParse(tIdObj?.ToString(), out var tId))
@@ -57,10 +56,9 @@ public class LoggingConnectorDecorator : IPaymentConnector
             transactionId = tId;
         }
 
-        // Log Request
         var apiLog = new ApiLog(
             ApiDirection.OUTBOUND,
-            $"{_bankCode}/3d-init", // Virtual URL
+            $"{_bankCode}/3d-init",
             ApiHttpMethod.POST,
             transactionId,
             correlationId,
@@ -83,7 +81,6 @@ public class LoggingConnectorDecorator : IPaymentConnector
         {
             var result = await _inner.Initialize3DSecureAsync(routerData, ct);
             
-            // Log Response
             var responseBody = result.Response != null 
                 ? JsonSerializer.Serialize(new { result.Response.Success, result.Response.HtmlContent, result.Response.RedirectUrl }) 
                 : "null";
@@ -128,7 +125,6 @@ public class LoggingConnectorDecorator : IPaymentConnector
         }
         catch (Exception ex)
         { 
-            // Fire and forget, don't crash flow for logging
             Console.WriteLine($"[LoggingConnectorDecorator] Failed to save log: {ex}");
         }
     }

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Moq.Protected;
 using Xunit;
+using Payment.Domain.Interfaces;
 using Payment.Domain.Models;
 using Payment.Infrastructure.Connectors.Nestpay;
 using Payment.Infrastructure.Connectors.Nestpay.Models;
@@ -14,6 +16,7 @@ public class NestpayConnectorTests
     private readonly Mock<HttpMessageHandler> _mockHttpMessageHandler;
     private readonly HttpClient _httpClient;
     private readonly NestpayTransformer _transformer;
+    private readonly Mock<ICurrencyService> _mockCurrencyService;
     private readonly NestpayConnector _connector;
 
     public NestpayConnectorTests()
@@ -21,8 +24,19 @@ public class NestpayConnectorTests
         _mockHttpMessageHandler = new Mock<HttpMessageHandler>();
         _httpClient = new HttpClient(_mockHttpMessageHandler.Object);
         _transformer = new NestpayTransformer();
-        _connector = new NestpayConnector(_httpClient, _transformer);
+        
+        _mockCurrencyService = new Mock<ICurrencyService>();
+        _mockCurrencyService.Setup(x => x.GetNumericCode("TRY")).Returns("949");
+        _mockCurrencyService.Setup(x => x.GetNumericCode("USD")).Returns("840");
+        _mockCurrencyService.Setup(x => x.GetNumericCode("EUR")).Returns("978");
+        
+        _connector = new NestpayConnector(
+            _httpClient, 
+            _transformer, 
+            Mock.Of<ILogger<NestpayConnector>>(),
+            _mockCurrencyService.Object);
     }
+
 
     [Fact]
     public async Task ProcessCaptureAsync_Success_ReturnsValidResponse()
@@ -213,15 +227,17 @@ public class NestpayConnectorTests
         string providerTransactionId)
     {
         var connectorConfig = new Domain.Entities.ConnectorConfiguration(
-            configurationId: Guid.NewGuid(),
-            connectorId: 1,
+            connectorId: Guid.NewGuid(),
             name: "Nestpay Test",
-            mode: "test",
-            baseUrl: "https://test.nestpay.com/api",
-            clientId: new Domain.ValueObjects.SecretValue("TEST_CLIENT_ID"),
-            clientSecret: new Domain.ValueObjects.SecretValue("TEST_SECRET"),
+            mode: Domain.Enums.ConnectorMode.Test,
             apiKey: null,
-            storeKey: new Domain.ValueObjects.SecretValue("TEST_STORE_KEY"),
+            secretKey: null,
+            username: "TEST_USERNAME",
+            password: "TEST_PASSWORD",
+            terminalId: "TEST_TERMINAL",
+            storeId: "TEST_STORE",
+            apiEndpointUrl: "https://test.nestpay.com/api",
+            threeDSecureEndpointUrl: null,
             extraCredentials: null,
             isActive: true);
 
@@ -242,3 +258,4 @@ public class NestpayConnectorTests
         );
     }
 }
+

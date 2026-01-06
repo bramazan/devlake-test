@@ -4,8 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Payment.Application.Interfaces;
 using Payment.Application.Models;
 using Payment.Domain.Interfaces;
-using Payment.Infrastructure.Connectors;
 using Payment.Infrastructure.Connectors.Nestpay;
+
 using Payment.Infrastructure.Events;
 using Payment.Infrastructure.Services.Ledger;
 using Payment.Infrastructure.Logging;
@@ -15,6 +15,10 @@ using Payment.Infrastructure.Resilience;
 using Payment.Infrastructure.Services.Monitoring;
 using Polly;
 using Polly.Registry;
+using Payment.Infrastructure.Services.Processing;
+using Payment.Infrastructure.Services.Cancellation;
+using Payment.Infrastructure.Services.Refund;
+using Payment.Infrastructure.Services.Capture;
 
 namespace Payment.Infrastructure;
 
@@ -58,6 +62,14 @@ public static class DependencyInjection
         services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.CostRoutingStrategy>();
         services.AddScoped<IRoutingStrategy, Payment.Infrastructure.Routing.Strategies.MerchantPreferenceRoutingStrategy>();
         services.AddScoped<IConnectorRouter, ConnectorRouter>();
+        
+        // Specialized Payment Services
+        services.AddScoped<INonThreeDPaymentService, NonThreeDPaymentService>();
+        services.AddScoped<Payment.Application.Interfaces.IVoidService, VoidService>();
+        services.AddScoped<Payment.Application.Interfaces.IRefundService, RefundService>();
+        services.AddScoped<Payment.Application.Interfaces.ICaptureService, CaptureService>();
+        
+        // Facade
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
@@ -89,12 +101,6 @@ public static class DependencyInjection
             }
 
             AddPolicies("Nestpay");
-            AddPolicies("Halkbank");
-            AddPolicies("IsBank");
-            AddPolicies("Anadolubank");
-            AddPolicies("Akbank");
-            AddPolicies("DenizBank");
-            AddPolicies("Vakifbank");
             AddPolicies("FormanceLedger");
 
             return registry;
@@ -102,9 +108,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IReadOnlyPolicyRegistry<string>>(sp => sp.GetRequiredService<IPolicyRegistry<string>>());
 
-        // Connectors
-        services.AddTransient<SimulatedPaymentConnector>();
-        
+        // Connectors - Only Nestpay is currently active
         services.AddScoped<NestpayTransformer>();
         services.AddHttpClient<NestpayConnector>()
             .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Nestpay"))
@@ -112,40 +116,6 @@ public static class DependencyInjection
             .AddPolicyHandlerFromRegistry("Nestpay-Retry")
             .AddPolicyHandlerFromRegistry("Nestpay-CB");
 
-        services.AddScoped<Payment.Infrastructure.Connectors.IsBank.IsBankTransformer>();
-        services.AddHttpClient<Payment.Infrastructure.Connectors.IsBank.IsBankConnector>()
-            .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "IsBank"))
-            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "IsBank"))
-            .AddPolicyHandlerFromRegistry("IsBank-Retry")
-            .AddPolicyHandlerFromRegistry("IsBank-CB");
-
-        services.AddScoped<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankTransformer>();
-        services.AddHttpClient<Payment.Infrastructure.Connectors.Anadolubank.AnadolubankConnector>()
-            .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Anadolubank"))
-            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Anadolubank"))
-            .AddPolicyHandlerFromRegistry("Anadolubank-Retry")
-            .AddPolicyHandlerFromRegistry("Anadolubank-CB");
-
-        services.AddScoped<Payment.Infrastructure.Connectors.Akbank.AkbankTransformer>();
-        services.AddHttpClient<Payment.Infrastructure.Connectors.Akbank.AkbankConnector>()
-            .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Akbank"))
-            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Akbank"))
-            .AddPolicyHandlerFromRegistry("Akbank-Retry")
-            .AddPolicyHandlerFromRegistry("Akbank-CB");
-
-        services.AddScoped<Payment.Infrastructure.Connectors.DenizBank.DenizBankTransformer>();
-        services.AddHttpClient<Payment.Infrastructure.Connectors.DenizBank.DenizBankConnector>()
-            .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "DenizBank"))
-            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "DenizBank"))
-            .AddPolicyHandlerFromRegistry("DenizBank-Retry")
-            .AddPolicyHandlerFromRegistry("DenizBank-CB");
-
-        services.AddScoped<Payment.Infrastructure.Connectors.Vakifbank.VakifbankTransformer>();
-        services.AddHttpClient<Payment.Infrastructure.Connectors.Vakifbank.VakifbankConnector>()
-            .AddHttpMessageHandler(sp => new ConnectorMetricsLoggingHandler(sp.GetRequiredService<IConnectorMetricsService>(), "Vakifbank"))
-            .AddHttpMessageHandler(sp => new DatabaseLoggingHandler(sp, "Vakifbank"))
-            .AddPolicyHandlerFromRegistry("Vakifbank-Retry")
-            .AddPolicyHandlerFromRegistry("Vakifbank-CB");
 
         // Metrics & Performance
         services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp => 
