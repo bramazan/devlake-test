@@ -147,29 +147,15 @@ public class ThreeDSecureService : IThreeDSecureService
 
             // 9. Update Transaction with 3DS Session
             transaction.InitThreeDS(threeDSessionId);
-            
-            var currentDetails = transaction.Details;
-            if (currentDetails == null)
-            {
-                currentDetails = TransactionDetails.Create(transaction.Id);
-                _dbContext.TransactionDetails.Add(currentDetails);
-            }
-            
+            // Note: InitThreeDS() ensures Details exists via EnsureDetailsExists()
+
+            // Set request hash if provided
             if (resultData.ConnectorMetadata.TryGetValue("RequestHash", out var requestHashObj) && requestHashObj is string requestHash)
             {
-                if (transaction.Details == null)
-                {
-                    var details = TransactionDetails.Create(transaction.Id);
-                    details.SetRequestHash(requestHash);
-                    _dbContext.TransactionDetails.Add(details);
-                }
-                else 
-                {
-                    transaction.Details.SetRequestHash(requestHash);
-                }
+                transaction.Details!.SetRequestHash(requestHash);
             }
-            
-            _transactionRepository.Update(transaction);
+
+            // No need to call Update() - entity is already tracked by EF Core
             await _dbContext.SaveChangesAsync(ct);
 
             _logger.LogInformation("3DS Init completed: TransactionId={TransactionId}, SessionId={SessionId}, Method={Method}", 
@@ -304,10 +290,12 @@ public class ThreeDSecureService : IThreeDSecureService
         try
         {
             var sessionId = request.SessionId ?? request.TransactionId;
-            _logger.LogInformation("3DS Callback processing: SessionId={SessionId}, mdStatus={MdStatus}", 
+            _logger.LogInformation("3DS Callback processing: SessionId={SessionId}, mdStatus={MdStatus}",
                 sessionId, request.MdStatus);
 
             // 1. Find Transaction by session Id
+            // Note: Repository doesn't support custom queries, so we use DbContext here
+            // This is acceptable for complex queries with custom predicates
             var transaction = await _dbContext.Transactions
                 .Include(t => t.Details)
                 .FirstOrDefaultAsync(t => t.Id.ToString() == sessionId || t.BasketId == sessionId, ct);
@@ -326,7 +314,7 @@ public class ThreeDSecureService : IThreeDSecureService
             {
                 _logger.LogWarning("3DS Callback failed: Session expired. SessionId={SessionId}", sessionId);
                 transaction.MarkAsFailed("SESSION_EXPIRED", "3DS session has expired");
-                _transactionRepository.Update(transaction);
+                // No need to call Update() - entity is already tracked by EF Core
                 await _dbContext.SaveChangesAsync(ct);
 
                 return DomainCommon.Result<Complete3DSecureResponse>.Success(new Complete3DSecureResponse
@@ -376,11 +364,8 @@ public class ThreeDSecureService : IThreeDSecureService
             var verificationResult = await connector.Verify3DSecureCallbackAsync(callbackData, ct);
 
             // 5. Set 3DS data on transaction details
-            if (transaction.Details != null)
-            {
-                var safeMdStatus = request.MdStatus?.Length > 1 ? request.MdStatus.Substring(0, 1) : request.MdStatus;
-                transaction.Details.SetThreeDSecureData(request.Cavv, request.Eci, request.Xid, safeMdStatus);
-            }
+            var safeMdStatus = request.MdStatus?.Length > 1 ? request.MdStatus.Substring(0, 1) : request.MdStatus;
+            transaction.Set3DSecureData(request.Cavv, request.Eci, request.Xid, safeMdStatus);
 
             // 6. Update transaction status based on mdStatus
             bool isSuccessful = request.MdStatus == "1" && verificationResult.IsValid;
@@ -400,7 +385,7 @@ public class ThreeDSecureService : IThreeDSecureService
                     transaction.Id, request.MdStatus);
             }
 
-            _transactionRepository.Update(transaction);
+            // No need to call Update() - entity is already tracked by EF Core
             await _dbContext.SaveChangesAsync(ct);
 
             return DomainCommon.Result<Complete3DSecureResponse>.Success(new Complete3DSecureResponse
@@ -515,7 +500,7 @@ public class ThreeDSecureService : IThreeDSecureService
             {
                 transaction.MarkAsCompleted();
 
-                _transactionRepository.Update(transaction);
+                // No need to call Update() - entity is already tracked by EF Core
                 await _dbContext.SaveChangesAsync(ct);
 
                 _logger.LogInformation("3DS Complete succeeded: TransactionId={TransactionId}, ProvisionCode={ProvisionCode}",
@@ -537,7 +522,7 @@ public class ThreeDSecureService : IThreeDSecureService
                 var errorMessage = resultData.Response?.Error?.Message ?? "3DS completion failed";
 
                 transaction.MarkAsFailed(errorCode, errorMessage);
-                _transactionRepository.Update(transaction);
+                // No need to call Update() - entity is already tracked by EF Core
                 await _dbContext.SaveChangesAsync(ct);
 
                 _logger.LogWarning("3DS Complete failed: TransactionId={TransactionId}, Error={Error}",

@@ -12,6 +12,13 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
     {
         builder.HasKey(t => t.Id);
         
+        // Optimistic Concurrency using PostgreSQL's xmin system column
+        builder.Property(t => t.RowVersion)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken();
+        
         // Properties - Monetary values with DECIMAL(19,4)
         builder.Property(t => t.BasketId).HasMaxLength(100);
         builder.Property(t => t.ExternalId).HasMaxLength(100);
@@ -19,7 +26,6 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.Amount).HasPrecision(19, 4);
         builder.Property(t => t.Currency).HasMaxLength(3).IsRequired();
         // TotalRefundedAmount and TotalCapturedAmount are now computed properties (not persisted)
-        builder.Ignore(t => t.TotalRefundedAmount);
         builder.Ignore(t => t.TotalCapturedAmount);
         // ErrorCode and ErrorMessage are now in TransactionDetails entity
         builder.Property(t => t.MaskedCardNumber).HasMaxLength(19);
@@ -67,11 +73,6 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.HasMany(t => t.BasketItems)
             .WithOne(i => i.Transaction)
             .HasForeignKey(i => i.TransactionId)
-            .OnDelete(DeleteBehavior.Cascade);
-        
-        builder.HasMany(t => t.Refunds)
-            .WithOne(r => r.Transaction)
-            .HasForeignKey(r => r.TransactionId)
             .OnDelete(DeleteBehavior.Cascade);
         
         builder.HasMany(t => t.Captures)

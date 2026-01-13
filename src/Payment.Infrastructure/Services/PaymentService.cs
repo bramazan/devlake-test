@@ -20,7 +20,6 @@ public class PaymentService : IPaymentService
     private readonly INonThreeDPaymentService _paymentProcessor;
     private readonly DomainInterfaces.IThreeDSecureService _threeDSecureService;
     private readonly IVoidService _voidService;
-    private readonly IRefundService _refundService;
     private readonly ICaptureService _captureService;
     private readonly ILogger<PaymentService> _logger;
 
@@ -28,14 +27,12 @@ public class PaymentService : IPaymentService
         INonThreeDPaymentService paymentProcessor,
         DomainInterfaces.IThreeDSecureService threeDSecureService,
         IVoidService voidService,
-        IRefundService refundService,
         ICaptureService captureService,
         ILogger<PaymentService> logger)
     {
         _paymentProcessor = paymentProcessor;
         _threeDSecureService = threeDSecureService;
         _voidService = voidService;
-        _refundService = refundService;
         _captureService = captureService;
         _logger = logger;
     }
@@ -267,9 +264,6 @@ public class PaymentService : IPaymentService
 
     public Task<Result<ContractV1.VoidTransactionResponse>> VoidTransactionAsync(Guid transactionId, string? reason, CancellationToken ct = default)
         => _voidService.VoidTransactionAsync(transactionId, reason, ct);
-
-    public Task<Result<ContractV1.RefundTransactionResponse>> RefundTransactionAsync(Guid transactionId, decimal? amount, string? reason, CancellationToken ct = default)
-        => _refundService.RefundTransactionAsync(transactionId, amount, reason, ct);
 
     public Task<Result<ContractV1.CaptureTransactionResponse>> CaptureTransactionAsync(Guid transactionId, decimal? amount, string? currency, string? reason, CancellationToken ct = default)
         => _captureService.CaptureTransactionAsync(transactionId, amount, currency, reason, ct);

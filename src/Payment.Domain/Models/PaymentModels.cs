@@ -108,3 +108,31 @@ public class VoidResponse
     public string ErrorMessage { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// İşlem sorgulama isteği - OrderInquiry
+/// </summary>
+public class QueryRequest
+{
+    public string TransactionId { get; set; } = string.Empty;
+    public string? OrderId { get; set; }
+}
+
+/// <summary>
+/// İşlem sorgulama yanıtı
+/// </summary>
+public class QueryResponse
+{
+    public bool IsSuccess { get; set; }
+    public string TransactionId { get; set; } = string.Empty;
+    public string? OrderId { get; set; }
+    public string? TransId { get; set; }
+    public string? AuthCode { get; set; }
+    public string? HostReference { get; set; }
+    public string? Status { get; set; } // Approved, Declined, Error
+    public string? ProcReturnCode { get; set; }
+    public DateTime? TransactionDate { get; set; }
+    public decimal? Amount { get; set; }
+    public string? Currency { get; set; }
+    public PaymentError? Error { get; set; }
+}
+

@@ -54,7 +54,6 @@ public class ApplicationDbContext : DbContext, IAppDbContext
     public DbSet<RoutingRule> RoutingRules => Set<RoutingRule>();
     public DbSet<MerchantCommissionRate> MerchantCommissionRates => Set<MerchantCommissionRate>();
     public DbSet<BankCommissionRate> BankCommissionRates => Set<BankCommissionRate>();
-    public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<Capture> Captures => Set<Capture>();
     public DbSet<PaymentSagaState> PaymentSagaStates => Set<PaymentSagaState>();
     public DbSet<TransactionSplit> TransactionSplits => Set<TransactionSplit>();

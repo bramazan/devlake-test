@@ -150,7 +150,7 @@ public class NonThreeDPaymentService : INonThreeDPaymentService
 
             // 7. Execute Payment
             transaction.MarkAsProcessing();
-            _transactionRepository.Update(transaction);
+            // No need to call Update() - entity is already tracked by EF Core
             await _dbContext.SaveChangesAsync(ct);
 
             var resultData = await connector.ProcessPaymentAsync(routerData, ct);
@@ -171,8 +171,8 @@ public class NonThreeDPaymentService : INonThreeDPaymentService
 
             // Create and populate TransactionDetails
             await SaveTransactionDetailsAsync(transaction, request, resultData.Response, ct);
-            
-            _transactionRepository.Update(transaction);
+
+            // No need to call Update() - entity is already tracked by EF Core
             await _dbContext.SaveChangesAsync(ct);
 
             // 9. Return Response

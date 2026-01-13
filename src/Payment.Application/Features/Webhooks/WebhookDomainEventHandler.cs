@@ -8,11 +8,10 @@ namespace Payment.Application.Features.Webhooks;
 /// Handles payment domain events for webhook notifications.
 /// TODO: Implement actual webhook delivery mechanism when needed.
 /// </summary>
-public class WebhookDomainEventHandler : 
+public class WebhookDomainEventHandler :
     INotificationHandler<PaymentCompletedEvent>,
     INotificationHandler<PaymentFailedEvent>,
-    INotificationHandler<PaymentCreatedEvent>,
-    INotificationHandler<PaymentRefundedEvent>
+    INotificationHandler<PaymentCreatedEvent>
 {
     private readonly ILogger<WebhookDomainEventHandler> _logger;
 
@@ -48,16 +47,6 @@ public class WebhookDomainEventHandler :
             "Webhook event: payment.created - TransactionId: {TransactionId}, BasketId: {BasketId}",
             notification.TransactionId,
             notification.BasketId);
-        
-        return Task.CompletedTask;
-    }
-
-    public Task Handle(PaymentRefundedEvent notification, CancellationToken cancellationToken)
-    {
-        _logger.LogInformation(
-            "Webhook event: payment.refunded - TransactionId: {TransactionId}, Amount: {Amount}",
-            notification.TransactionId,
-            notification.Amount);
         
         return Task.CompletedTask;
     }

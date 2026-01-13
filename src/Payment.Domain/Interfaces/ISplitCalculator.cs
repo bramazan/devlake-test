@@ -8,5 +8,4 @@ public record SplitResult(decimal PlatformAmount, decimal SubMerchantAmount, dec
 public interface ISplitCalculator
 {
     SplitResult Calculate(decimal transactionAmount, IEnumerable<SplitRule> rules);
-    SplitResult CalculateRefund(decimal refundAmount, decimal originalTransactionAmount, SplitResult originalSplit);
 }

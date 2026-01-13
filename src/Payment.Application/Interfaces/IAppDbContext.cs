@@ -9,7 +9,6 @@ public interface IAppDbContext
     DbSet<Transaction> Transactions { get; }
     DbSet<BinCode> BinCodes { get; }
     DbSet<InstallmentInfo> InstallmentInfos { get; }
-    DbSet<Refund> Refunds { get; }
     DbSet<Capture> Captures { get; }
     DbSet<MerchantCommissionRate> MerchantCommissionRates { get; }
     DbSet<BankCommissionRate> BankCommissionRates { get; }

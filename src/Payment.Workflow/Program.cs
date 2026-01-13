@@ -25,7 +25,6 @@ builder.Services.AddMassTransit(x =>
     x.AddDelayedMessageScheduler();
 
     x.AddConsumer<PaymentCompletedLedgerConsumer>();
-    x.AddConsumer<PaymentRefundedLedgerConsumer>();
 
     x.AddSagaStateMachine<PaymentSaga, PaymentSagaState>()
      .EntityFrameworkRepository(r =>

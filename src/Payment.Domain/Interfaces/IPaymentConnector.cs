@@ -22,11 +22,12 @@ public interface IPaymentConnector : IConnector
         CancellationToken ct = default);
     
     /// <summary>
-    /// İşlem sorgulama
+    /// İşlem sorgulama - OrderInquiry
     /// </summary>
-    Task<PaymentRouterData<string, PaymentResponse>> QueryPaymentAsync(
-        string transactionId,
+    Task<PaymentRouterData<QueryRequest, QueryResponse>> QueryPaymentAsync(
+        PaymentRouterData<QueryRequest, QueryResponse> routerData,
         CancellationToken ct = default);
+
 
     #endregion
 

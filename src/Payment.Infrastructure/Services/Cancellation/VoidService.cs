@@ -87,9 +87,9 @@ public class VoidService : global::Payment.Application.Interfaces.IVoidService
                     ErrorCategories.SystemError);
             }
 
-            // 4. Get Void Connector
-            var voidConnector = _connectorRouter.GetVoidConnector(connectorConfig);
-            if (voidConnector == null)
+            // 4. Get Connector
+            var connector = _connectorRouter.GetConnector(connectorConfig);
+            if (connector is not IVoidConnector voidConnector)
             {
                 _logger.LogWarning(
                     "Void connector not available: TransactionId={TransactionId}, Connector={Connector}",
@@ -120,8 +120,7 @@ public class VoidService : global::Payment.Application.Interfaces.IVoidService
             _logger.LogInformation(
                 "Calling void connector: TransactionId={TransactionId}, Connector={Connector}",
                 transactionId,
-                connectorConfig.Connector?.Type);
-
+                connectorConfig.Connector?.Type);  
             var voidResult = await voidConnector.ProcessVoidAsync(routerData, ct);
 
             // 7. Update Transaction based on Bank Response
@@ -141,7 +140,7 @@ public class VoidService : global::Payment.Application.Interfaces.IVoidService
             }
 
             // 8. Persist
-            _transactionRepository.Update(transaction);
+            // No need to call Update() - entity is already tracked by EF Core
             await _dbContext.SaveChangesAsync(ct);
 
             _logger.LogInformation(

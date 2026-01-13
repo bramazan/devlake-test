@@ -51,8 +51,8 @@ public class CaptureService : global::Payment.Application.Interfaces.ICaptureSer
                 currency,
                 reason);
 
-            // 1. Load Transaction
-            var transaction = await _transactionRepository.GetByIdAsync(transactionId, ct);
+            // 1. Load Transaction with Captures and Details collections
+            var transaction = await _transactionRepository.GetByIdAsync(transactionId, ct, t => t.Captures, t => t.Details);
             if (transaction == null)
             {
                 _logger.LogWarning("Capture failed: Transaction not found. TransactionId={TransactionId}", transactionId);
@@ -97,19 +97,14 @@ public class CaptureService : global::Payment.Application.Interfaces.ICaptureSer
             }
 
 
-            // 5. Get Pre-Auth Connector
-            IPreAuthConnector preAuthConnector;
-            try
-            {
-                preAuthConnector = _connectorRouter.GetPreAuthConnector(connectorConfig);
-            }
-            catch (InvalidOperationException ex)
+            // 5. Get Connector
+            var connector = _connectorRouter.GetConnector(connectorConfig);
+            if (connector is not IPreAuthConnector preAuthConnector)
             {
                 _logger.LogWarning(
-                    "Capture connector not available: TransactionId={TransactionId}, Connector={Connector}, Error={Error}",
+                    "Capture connector not available: TransactionId={TransactionId}, Connector={Connector}",
                     transactionId,
-                    connectorConfig.Connector?.Type,
-                    ex.Message);
+                    connectorConfig.Connector?.Type);
 
                 return Result<ContractV1.CaptureTransactionResponse>.Failure(
                     ErrorCodes.SystemError,
@@ -152,7 +147,7 @@ public class CaptureService : global::Payment.Application.Interfaces.ICaptureSer
                 // Mark capture as failed
                 transaction.MarkCaptureFailed(capture.Id, errorCode, errorMessage);
 
-                _transactionRepository.Update(transaction);
+                // No need to call Update() - entity is already tracked by EF Core
                 await _dbContext.SaveChangesAsync(ct);
 
                 _logger.LogError(
@@ -168,11 +163,11 @@ public class CaptureService : global::Payment.Application.Interfaces.ICaptureSer
 
             // 9. Mark capture as completed
             transaction.MarkCaptureCompleted(
-                capture.Id, 
-                captureAmount, 
+                capture.Id,
+                captureAmount,
                 captureResult.Response.ConnectorCaptureId ?? "UNKNOWN");
 
-            _transactionRepository.Update(transaction);
+            // No need to call Update() - entity is already tracked by EF Core
             await _dbContext.SaveChangesAsync(ct);
 
             _logger.LogInformation(

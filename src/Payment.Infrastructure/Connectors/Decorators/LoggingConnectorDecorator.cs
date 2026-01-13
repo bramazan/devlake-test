@@ -10,7 +10,7 @@ using Payment.Infrastructure.Services.Monitoring;
 
 namespace Payment.Infrastructure.Connectors.Decorators;
 
-public class LoggingConnectorDecorator : IPaymentConnector
+public class LoggingConnectorDecorator : IPaymentConnector, IVoidConnector, IPreAuthConnector
 {
     private readonly IPaymentConnector _inner;
     private readonly IServiceProvider _serviceProvider;
@@ -40,8 +40,10 @@ public class LoggingConnectorDecorator : IPaymentConnector
         PaymentRouterData<PaymentRequest, PaymentResponse> routerData, CancellationToken ct = default)
         => _inner.ProcessPaymentAsync(routerData, ct);
 
-    public Task<PaymentRouterData<string, PaymentResponse>> QueryPaymentAsync(string transactionId, CancellationToken ct = default)
-        => _inner.QueryPaymentAsync(transactionId, ct);
+    public Task<PaymentRouterData<QueryRequest, QueryResponse>> QueryPaymentAsync(
+        PaymentRouterData<QueryRequest, QueryResponse> routerData, CancellationToken ct = default)
+        => _inner.QueryPaymentAsync(routerData, ct);
+
 
     public async Task<PaymentRouterData<ThreeDSecureInitRequest, ThreeDSecureInitResponse>> Initialize3DSecureAsync(
         PaymentRouterData<ThreeDSecureInitRequest, ThreeDSecureInitResponse> routerData, CancellationToken ct = default)
@@ -113,6 +115,37 @@ public class LoggingConnectorDecorator : IPaymentConnector
 
     public Task<ThreeDSecureVerificationResult> Verify3DSecureCallbackAsync(ThreeDSecureCallbackData callbackData, CancellationToken ct = default)
         => _inner.Verify3DSecureCallbackAsync(callbackData, ct);
+
+    public Task<PaymentRouterData<VoidRequest, VoidResponse>> ProcessVoidAsync(
+        PaymentRouterData<VoidRequest, VoidResponse> routerData, CancellationToken ct = default)
+    {
+        if (_inner is IVoidConnector voidConnector)
+        {
+            return voidConnector.ProcessVoidAsync(routerData, ct);
+        }
+        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support void operations");
+    }
+
+
+    public Task<PaymentRouterData<PaymentRequest, PaymentResponse>> ProcessPreAuthAsync(
+        PaymentRouterData<PaymentRequest, PaymentResponse> routerData, CancellationToken ct = default)
+    {
+        if (_inner is IPreAuthConnector preAuthConnector)
+        {
+            return preAuthConnector.ProcessPreAuthAsync(routerData, ct);
+        }
+        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support pre-auth operations");
+    }
+
+    public Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
+        PaymentRouterData<CaptureRequest, CaptureResponse> routerData, CancellationToken ct = default)
+    {
+        if (_inner is IPreAuthConnector preAuthConnector)
+        {
+            return preAuthConnector.ProcessCaptureAsync(routerData, ct);
+        }
+        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support capture operations");
+    }
 
     private async Task SaveLogAsync(ApiLog log)
     {

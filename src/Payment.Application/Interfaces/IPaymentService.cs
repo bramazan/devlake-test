@@ -24,13 +24,7 @@ public interface IPaymentService
     Task<Result<Complete3DSecureResponse>> Complete3DSecureAsync(Guid transactionId, CancellationToken ct = default);
     
     Task<Result<VoidTransactionResponse>> VoidTransactionAsync(
-        Guid transactionId, 
-        string? reason, 
-        CancellationToken ct = default);
-    
-    Task<Result<RefundTransactionResponse>> RefundTransactionAsync(
         Guid transactionId,
-        decimal? amount,
         string? reason,
         CancellationToken ct = default);
     

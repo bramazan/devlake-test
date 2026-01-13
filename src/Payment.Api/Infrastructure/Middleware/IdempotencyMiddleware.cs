@@ -202,10 +202,36 @@ public class IdempotencyMiddleware
 
             await responseBody.CopyToAsync(originalBodyStream);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // If exception occurs, delete the key so it can be retried
-            await db.KeyDeleteAsync(cacheKey);
+            // Only delete idempotency key for transient errors that should be retried
+            // DbUpdateConcurrencyException means another request already completed the operation
+            // In that case, keep the key to prevent duplicate processing
+            var isTransientError = ex is TimeoutException 
+                                || ex is OperationCanceledException
+                                || (ex.InnerException is TimeoutException);
+            
+            if (isTransientError)
+            {
+                _logger.LogWarning(ex, "Transient error occurred, removing idempotency key for retry: {Key}", cacheKey);
+                await db.KeyDeleteAsync(cacheKey);
+            }
+            else
+            {
+                // For DbUpdateConcurrencyException and other non-transient errors,
+                // mark as FAILED but don't delete - prevents retry loops
+                _logger.LogWarning(ex, "Non-transient error occurred, marking idempotency key as failed: {Key}", cacheKey);
+                var failedRecord = new IdempotencyRecord
+                {
+                    Status = "FAILED",
+                    StatusCode = 500,
+                    Body = JsonSerializer.Serialize(new { error = ex.Message }),
+                    RequestHash = requestHash,
+                    CreatedAt = DateTime.UtcNow
+                };
+                await db.StringSetAsync(cacheKey, JsonSerializer.Serialize(failedRecord, jsonOptions), TimeSpan.FromHours(1));
+            }
+            
             throw; // Re-throw for global handler
         }
         finally

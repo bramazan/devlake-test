@@ -71,43 +71,4 @@ public class LedgerService : ILedgerService
         return result;
     }
 
-    public async Task<Result<string>> RecordRefundAsync(Guid transactionId, Guid refundId, decimal amount, string currency)
-    {
-        var transaction = await _transactionRepository.GetByIdAsync(transactionId);
-        if (transaction == null)
-        {
-            return Result<string>.Failure("NOT_FOUND", "Transaction not found");
-        }
-
-        var amountInCents = (long)(amount * 100);
-        
-        var ledgerRequest = new
-        {
-            postings = new[]
-            {
-                new
-                {
-                    source = $"liabilities:merchant:{transaction.MerchantId}:pending",
-                    destination = "assets:receivable:user", // Simplified reversal
-                    amount = amountInCents,
-                    asset = currency
-                }
-            },
-            metadata = new
-            {
-                transaction_id = transactionId.ToString(),
-                refund_id = refundId.ToString(),
-                type = "REFUND"
-            }
-        };
-
-        var result = await _ledgerClient.CreateTransactionAsync("odeal", ledgerRequest);
-        
-        if (result.IsSuccess)
-        {
-            _logger.LogInformation("Ledger transaction recorded for refund {RefundId}: {LedgerTxId}", refundId, result.Data);
-        }
-
-        return result;
-    }
 }

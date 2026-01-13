@@ -17,7 +17,6 @@ using Polly;
 using Polly.Registry;
 using Payment.Infrastructure.Services.Processing;
 using Payment.Infrastructure.Services.Cancellation;
-using Payment.Infrastructure.Services.Refund;
 using Payment.Infrastructure.Services.Capture;
 
 namespace Payment.Infrastructure;
@@ -66,7 +65,6 @@ public static class DependencyInjection
         // Specialized Payment Services
         services.AddScoped<INonThreeDPaymentService, NonThreeDPaymentService>();
         services.AddScoped<Payment.Application.Interfaces.IVoidService, VoidService>();
-        services.AddScoped<Payment.Application.Interfaces.IRefundService, RefundService>();
         services.AddScoped<Payment.Application.Interfaces.ICaptureService, CaptureService>();
         
         // Facade

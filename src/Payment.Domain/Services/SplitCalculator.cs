@@ -64,19 +64,4 @@ public class SplitCalculator : ISplitCalculator
         return new SplitResult(platformTotal, subMerchantTotal, currentAmount);
     }
 
-    public SplitResult CalculateRefund(decimal refundAmount, decimal originalTransactionAmount, SplitResult originalSplit)
-    {
-        if (originalTransactionAmount == 0) return new SplitResult(0, 0, 0);
-
-        decimal ratio = refundAmount / originalTransactionAmount;
-
-        decimal platformRefund = Math.Round(originalSplit.PlatformAmount * ratio, 2);
-        decimal subMerchantRefund = Math.Round(originalSplit.SubMerchantAmount * ratio, 2);
-        
-        // Calculate remaining based on the total refund to ensure sum equals refundAmount
-        decimal allocatedSoFar = platformRefund + subMerchantRefund;
-        decimal remainingRefund = refundAmount - allocatedSoFar;
-
-        return new SplitResult(platformRefund, subMerchantRefund, remainingRefund);
-    }
 }

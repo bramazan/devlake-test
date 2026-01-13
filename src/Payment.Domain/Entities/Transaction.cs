@@ -35,11 +35,15 @@ public class Transaction : BaseEntity, IAggregateRoot
     public string CardHolderName { get; internal set; } = string.Empty;
     
     // Computed properties (not persisted to DB, calculated from child entities)
-    public decimal TotalRefundedAmount => Refunds?.Where(r => r.Status == SubOperationStatus.Success).Sum(r => r.Amount) ?? 0;
     public decimal TotalCapturedAmount => Captures?.Where(c => c.Status == SubOperationStatus.Success).Sum(c => c.Amount) ?? 0;
     
     // Completion timestamp
     public DateTime? CompletedAt { get; private set; }
+    
+    /// <summary>
+    /// Row version for optimistic concurrency control (PostgreSQL xmin).
+    /// </summary>
+    public uint RowVersion { get; internal set; }
     
     // Navigation Properties
     public Merchant Merchant { get; internal set; } = null!;
@@ -48,7 +52,6 @@ public class Transaction : BaseEntity, IAggregateRoot
     public Card? Card { get; internal set; }
     public TransactionDetails? Details { get; internal set; }  // 1:1 for extended data
     public ICollection<BasketItem> BasketItems { get; internal set; } = new List<BasketItem>();
-    public ICollection<Refund> Refunds { get; internal set; } = new List<Refund>();
     public ICollection<Capture> Captures { get; internal set; } = new List<Capture>();
     
     internal Transaction() { } // For EF Core and Testing
@@ -123,7 +126,10 @@ public class Transaction : BaseEntity, IAggregateRoot
     public void MarkAsFailed(string errorCode, string errorMessage)
     {
         Status = TransactionStatus.Failed;
-        // Error details are now stored in TransactionDetails entity
+
+        // Store error details in TransactionDetails
+        EnsureDetailsExists();
+        Details!.SetError(errorCode, errorMessage);
 
         AddDomainEvent(new Events.PaymentFailedEvent(Id, MerchantId, errorCode, errorMessage));
     }
@@ -160,81 +166,6 @@ public class Transaction : BaseEntity, IAggregateRoot
 
         EnsureDetailsExists();
         Details!.InitThreeDS(SecureType.ThreedsV2);
-    }
-    
-    // Refund Domain Methods
-    
-    /// <summary>
-    /// Adds a refund to the transaction. Validates status, amount, and currency.
-    /// </summary>
-    /// <param name="amount">Amount to refund</param>
-    /// <param name="currency">Currency (must match transaction currency)</param>
-    /// <param name="reason">Reason for refund</param>
-    /// <returns>Created Refund entity</returns>
-    public Refund AddRefund(decimal amount, string currency, string? reason)
-    {
-        // Allow refund from Completed or Refunded (for partial refunds)
-        if (Status != TransactionStatus.Completed && Status != TransactionStatus.Refunded)
-            throw new InvalidOperationException($"Cannot refund transaction in status {Status}");
-        
-        var remainingAmount = Amount - TotalRefundedAmount;
-        if (amount > remainingAmount)
-            throw new InvalidOperationException(
-                $"Refund amount {amount} exceeds remaining amount {remainingAmount}");
-        
-        if (currency != Currency)
-            throw new InvalidOperationException(
-                $"Refund currency {currency} must match transaction currency {Currency}");
-        
-        var refund = new Refund(Id, amount, reason);
-        Refunds.Add(refund);
-        
-        return refund;
-    }
-    
-    /// <summary>
-    /// Marks a refund as completed and updates transaction status and total refunded amount.
-    /// </summary>
-    /// <param name="refundId">ID of the refund to complete</param>
-    /// <param name="refundedAmount">Amount successfully refunded</param>
-    /// <param name="providerRefundId">Provider's refund reference ID</param>
-    public void MarkRefundCompleted(Guid refundId, decimal refundedAmount, string? providerRefundId)
-    {
-        var refund = Refunds.FirstOrDefault(r => r.Id == refundId);
-        if (refund == null)
-            throw new InvalidOperationException($"Refund {refundId} not found");
-        
-        refund.MarkAsCompleted(providerRefundId);
-        
-        // Total refunded amount is now calculated by computed property
-        
-        // Always set to Refunded - partial refund is determined by comparing TotalRefundedAmount vs Amount
-        Status = TransactionStatus.Refunded;
-        
-        AddDomainEvent(new Events.PaymentRefundedEvent(
-            TransactionId: Id,
-            RefundId: refundId,
-            MerchantId: MerchantId,
-            Amount: refundedAmount,
-            Currency: Currency,
-            IsFullRefund: TotalRefundedAmount >= Amount,
-            Reason: refund.Reason,
-            OccurredOn: DateTime.UtcNow));
-    }
-    
-    /// <summary>
-    /// Marks a refund as failed with error details.
-    /// </summary>
-    /// <param name="refundId">ID of the refund that failed</param>
-    /// <param name="errorCode">Error code from provider</param>
-    /// <param name="errorMessage">Error message from provider</param>
-    public void MarkRefundFailed(Guid refundId, string errorCode, string errorMessage)
-    {
-        var refund = Refunds.FirstOrDefault(r => r.Id == refundId);
-        if (refund == null)
-            throw new InvalidOperationException($"Refund {refundId} not found");
-        
-        refund.MarkAsFailed(errorCode, errorMessage);
     }
     
     // Capture Domain Methods (Pre-Auth)
@@ -346,14 +277,23 @@ public class Transaction : BaseEntity, IAggregateRoot
         if (string.IsNullOrWhiteSpace(providerTransactionId))
         {
             throw new ArgumentException(
-                "Provider transaction ID cannot be null or empty", 
+                "Provider transaction ID cannot be null or empty",
                 nameof(providerTransactionId));
         }
 
         EnsureDetailsExists();
         Details!.SetProviderReferences(providerTransactionId, null, null);
     }
-    
+
+    /// <summary>
+    /// Sets 3D Secure verification data. Creates TransactionDetails if needed.
+    /// </summary>
+    public void Set3DSecureData(string? cavv, string? eci, string? xid, string? mdStatus)
+    {
+        EnsureDetailsExists();
+        Details!.SetThreeDSecureData(cavv, eci, xid, mdStatus);
+    }
+
     private void EnsureDetailsExists()
     {
         if (Details == null)

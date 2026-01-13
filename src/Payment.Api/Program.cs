@@ -9,7 +9,7 @@ using StackExchange.Redis;
 using Payment.Application.Features.Installments.Queries;
 using Payment.Infrastructure;
 using Payment.Infrastructure.Logging;
-using Scalar.AspNetCore;
+
 using Serilog;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Payment.Api.Infrastructure.HealthChecks;
@@ -161,7 +161,17 @@ try
     builder.Services.AddControllers();
     builder.Services.AddRazorPages();
 
-    builder.Services.AddOpenApi();
+    // Swagger/OpenAPI
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+        {
+            Title = "Payment API",
+            Version = "v1",
+            Description = "Payment Gateway API for processing transactions"
+        });
+    });
 
     // CORS for Portal
     builder.Services.AddCors(options =>
@@ -219,8 +229,12 @@ try
     // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())
     {
-        app.MapOpenApi();
-        app.MapScalarApiReference();
+        app.UseSwagger();
+        app.UseSwaggerUI(options =>
+        {
+            options.SwaggerEndpoint("/swagger/v1/swagger.json", "Payment API v1");
+            options.RoutePrefix = "swagger";
+        });
     }
 
     app.UseHttpsRedirection();
