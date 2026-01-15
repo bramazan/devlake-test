@@ -11,7 +11,7 @@ using Payment.Infrastructure.Connectors.Nestpay.Models;
 
 namespace Payment.Infrastructure.Connectors.Nestpay;
 
-public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector, IVoidConnector
+public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector, IVoidConnector, IRefundConnector
 {
     private readonly NestpayTransformer _transformer;
 
@@ -428,8 +428,57 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
         return routerData;
     }
 
+    /// <summary>
+    /// İade (Credit) işlemi - Gün sonu sonrası kısmi veya tam tutar iadesi
+    /// NestPay CC5 API: Type="Credit"
+    /// </summary>
+    public async Task<PaymentRouterData<RefundRequest, RefundResponse>> ProcessRefundAsync(
+        PaymentRouterData<RefundRequest, RefundResponse> routerData,
+        CancellationToken ct = default)
+    {
+        var config = routerData.ConnectorConfig;
+        var request = routerData.Request;
+
+        Logger.LogInformation(
+            "NestPay Refund (Credit) request: TransactionId={TransactionId}, Amount={Amount}, Currency={Currency}",
+            request.TransactionId,
+            request.Amount,
+            request.Currency);
+
+        // CC5Request oluştur - Credit işlemi için Amount ve Currency gerekli
+        var cc5Request = new CC5Request
+        {
+            Name = config.Username ?? string.Empty,
+            Password = config.Password ?? string.Empty,
+            ClientId = config.TerminalId ?? string.Empty,
+            Type = "Credit",
+            OrderId = request.TransactionId,
+            Total = request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
+            Currency = GetNumericCurrencyCode(request.Currency)
+        };
+
+        var endpointUrl = config.ApiEndpointUrl
+            ?? throw new InvalidOperationException("API endpoint URL is not configured for Nestpay connector");
+
+        Guid.TryParse(routerData.FlowId, out var txId);
+        var responseContent = await SendXmlRequestAsync(cc5Request, endpointUrl, txId, ct);
+
+        var cc5Response = DeserializeFromXml<CC5Response>(responseContent);
+
+        routerData.Response = TransformRefundResponse(cc5Response!, request.TransactionId);
+
+        Logger.LogInformation(
+            "NestPay Refund (Credit) response: TransactionId={TransactionId}, Success={Success}, ProcReturnCode={ProcReturnCode}",
+            request.TransactionId,
+            routerData.Response.Success,
+            cc5Response?.ProcReturnCode);
+
+        return routerData;
+    }
+
 
     #region Private Helper Methods
+
 
     private CaptureResponse TransformCaptureResponse(CC5Response cc5Response, decimal requestedAmount)
     {
@@ -468,6 +517,24 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
         };
     }
 
+    private RefundResponse TransformRefundResponse(CC5Response cc5Response, string transactionId)
+    {
+        var isSuccess = cc5Response.ProcReturnCode == "00" && cc5Response.Response == "Approved";
+
+        return new RefundResponse
+        {
+            Success = isSuccess,
+            TransactionId = transactionId,
+            ConnectorRefundId = cc5Response.TransId,
+            Error = isSuccess ? null : new PaymentError
+            {
+                Code = MapErrorCode(cc5Response.ProcReturnCode),
+                Message = cc5Response.ErrMsg ?? "Refund failed",
+                ConnectorCode = cc5Response.ProcReturnCode,
+                ConnectorMessage = cc5Response.ErrMsg
+            }
+        };
+    }
 
     private QueryResponse TransformQueryResponse(CC5Response cc5Response, string transactionId)
     {

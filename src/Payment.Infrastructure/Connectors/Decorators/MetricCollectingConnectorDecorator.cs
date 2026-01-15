@@ -5,7 +5,7 @@ using Payment.Domain.Models.ThreeDSecure;
 
 namespace Payment.Infrastructure.Connectors.Decorators;
 
-public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnector, IPreAuthConnector
+public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnector, IPreAuthConnector, IRefundConnector
 {
     private readonly IPaymentConnector _inner;
     private readonly IMetricsCollector _metrics;
@@ -116,5 +116,15 @@ public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnec
             return preAuthConnector.ProcessCaptureAsync(routerData, ct);
         }
         throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support capture operations");
+    }
+
+    public Task<PaymentRouterData<RefundRequest, RefundResponse>> ProcessRefundAsync(
+        PaymentRouterData<RefundRequest, RefundResponse> routerData, CancellationToken ct = default)
+    {
+        if (_inner is IRefundConnector refundConnector)
+        {
+            return refundConnector.ProcessRefundAsync(routerData, ct);
+        }
+        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support refund operations");
     }
 }

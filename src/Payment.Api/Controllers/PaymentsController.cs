@@ -142,4 +142,25 @@ public class PaymentsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.ToActionResult();
     }
+
+    /// <summary>
+    /// Refund a completed transaction (full or partial)
+    /// </summary>
+    [HttpPost("{id:guid}/refund")]
+    [ProducesResponseType(typeof(RefundTransactionResponse), 200)]
+    [ProducesResponseType(typeof(RefundTransactionResponse), 400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> RefundTransaction(Guid id, [FromBody] RefundTransactionRequest request, CancellationToken ct)
+    {
+        var command = new Application.Features.Payments.Commands.RefundTransaction.RefundTransactionCommand(
+            id,
+            request.Amount,
+            request.Currency,
+            request.Reason,
+            request.Metadata);
+
+        var result = await _mediator.Send(command, ct);
+        return result.ToActionResult();
+    }
 }
+

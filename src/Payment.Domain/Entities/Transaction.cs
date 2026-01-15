@@ -37,8 +37,12 @@ public class Transaction : BaseEntity, IAggregateRoot
     // Computed properties (not persisted to DB, calculated from child entities)
     public decimal TotalCapturedAmount => Captures?.Where(c => c.Status == SubOperationStatus.Success).Sum(c => c.Amount) ?? 0;
     
+    // Refund tracking
+    public decimal? RefundedAmount { get; internal set; }
+    
     // Completion timestamp
     public DateTime? CompletedAt { get; private set; }
+
     
     /// <summary>
     /// Row version for optimistic concurrency control (PostgreSQL xmin).
@@ -152,6 +156,39 @@ public class Transaction : BaseEntity, IAggregateRoot
         AddDomainEvent(new Events.PaymentVoidedEvent(Id, MerchantId, Amount, Currency, reason));
     }
     
+    /// <summary>
+    /// Marks transaction as fully refunded. Can only refund Completed transactions.
+    /// </summary>
+    public void MarkAsRefunded(string? reason = null)
+    {
+        if (Status != TransactionStatus.Completed)
+            throw new InvalidOperationException($"Cannot refund transaction in status {Status}. Only Completed transactions can be refunded.");
+        
+        Status = TransactionStatus.Refunded;
+        RefundedAmount = Amount;
+        
+        AddDomainEvent(new Events.PaymentRefundedEvent(Id, MerchantId, Amount, Currency, reason));
+    }
+    
+    /// <summary>
+    /// Marks transaction as partially refunded. Accumulates refunded amount.
+    /// </summary>
+    public void MarkAsPartiallyRefunded(decimal refundAmount, string? reason = null)
+    {
+        if (Status != TransactionStatus.Completed)
+            throw new InvalidOperationException($"Cannot refund transaction in status {Status}. Only Completed transactions can be refunded.");
+        
+        var newTotalRefunded = (RefundedAmount ?? 0) + refundAmount;
+        if (newTotalRefunded > Amount)
+            throw new InvalidOperationException($"Total refund amount ({newTotalRefunded}) cannot exceed original amount ({Amount}).");
+        
+        RefundedAmount = newTotalRefunded;
+        // Status remains Completed for partial refunds (PartiallyRefunded is calculated at runtime)
+        
+        AddDomainEvent(new Events.PaymentRefundedEvent(Id, MerchantId, refundAmount, Currency, reason));
+    }
+    
+
     /// <summary>
     /// Initiates 3D Secure flow. Status set to Processing.
     /// 3D Secure details are now tracked entirely in TransactionDetails entity.

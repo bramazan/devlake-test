@@ -10,7 +10,7 @@ using Payment.Infrastructure.Services.Monitoring;
 
 namespace Payment.Infrastructure.Connectors.Decorators;
 
-public class LoggingConnectorDecorator : IPaymentConnector, IVoidConnector, IPreAuthConnector
+public class LoggingConnectorDecorator : IPaymentConnector, IVoidConnector, IPreAuthConnector, IRefundConnector
 {
     private readonly IPaymentConnector _inner;
     private readonly IServiceProvider _serviceProvider;
@@ -145,6 +145,16 @@ public class LoggingConnectorDecorator : IPaymentConnector, IVoidConnector, IPre
             return preAuthConnector.ProcessCaptureAsync(routerData, ct);
         }
         throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support capture operations");
+    }
+
+    public Task<PaymentRouterData<RefundRequest, RefundResponse>> ProcessRefundAsync(
+        PaymentRouterData<RefundRequest, RefundResponse> routerData, CancellationToken ct = default)
+    {
+        if (_inner is IRefundConnector refundConnector)
+        {
+            return refundConnector.ProcessRefundAsync(routerData, ct);
+        }
+        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support refund operations");
     }
 
     private async Task SaveLogAsync(ApiLog log)

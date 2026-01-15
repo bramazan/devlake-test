@@ -21,6 +21,7 @@ public class PaymentService : IPaymentService
     private readonly DomainInterfaces.IThreeDSecureService _threeDSecureService;
     private readonly IVoidService _voidService;
     private readonly ICaptureService _captureService;
+    private readonly IRefundService _refundService;
     private readonly ILogger<PaymentService> _logger;
 
     public PaymentService(
@@ -28,12 +29,14 @@ public class PaymentService : IPaymentService
         DomainInterfaces.IThreeDSecureService threeDSecureService,
         IVoidService voidService,
         ICaptureService captureService,
+        IRefundService refundService,
         ILogger<PaymentService> logger)
     {
         _paymentProcessor = paymentProcessor;
         _threeDSecureService = threeDSecureService;
         _voidService = voidService;
         _captureService = captureService;
+        _refundService = refundService;
         _logger = logger;
     }
 
@@ -267,6 +270,9 @@ public class PaymentService : IPaymentService
 
     public Task<Result<ContractV1.CaptureTransactionResponse>> CaptureTransactionAsync(Guid transactionId, decimal? amount, string? currency, string? reason, CancellationToken ct = default)
         => _captureService.CaptureTransactionAsync(transactionId, amount, currency, reason, ct);
+
+    public Task<Result<ContractV1.RefundTransactionResponse>> RefundTransactionAsync(Guid transactionId, decimal? amount, string? currency, string? reason, CancellationToken ct = default)
+        => _refundService.RefundTransactionAsync(transactionId, amount, currency, reason, ct);
 
     /// <summary>
     /// Maps internal error codes to error groups for client-side handling.

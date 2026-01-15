@@ -1046,75 +1046,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.ToTable("merchant_commission_rates", (string)null);
                 });
 
-            modelBuilder.Entity("Payment.Domain.Entities.Refund", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("DECIMAL(19,4)")
-                        .HasColumnName("amount");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("ErrorCode")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("error_code");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("error_message");
-
-                    b.Property<string>("ProviderRefundId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("provider_refund_id");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("reason");
-
-                    b.Property<uint>("RowVersion")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<Guid>("TransactionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("transaction_id");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id")
-                        .HasName("pk_refunds");
-
-                    b.HasIndex("CreatedAt")
-                        .HasDatabaseName("ix_refunds_created_at");
-
-                    b.HasIndex("Status")
-                        .HasDatabaseName("ix_refunds_status");
-
-                    b.HasIndex("TransactionId")
-                        .HasDatabaseName("ix_refunds_transaction_id");
-
-                    b.ToTable("refunds", (string)null);
-                });
-
             modelBuilder.Entity("Payment.Domain.Entities.RoutingRule", b =>
                 {
                     b.Property<int>("Id")
@@ -1283,6 +1214,10 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("payment_type");
+
+                    b.Property<decimal?>("RefundedAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("refunded_amount");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -1738,18 +1673,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.Navigation("Merchant");
                 });
 
-            modelBuilder.Entity("Payment.Domain.Entities.Refund", b =>
-                {
-                    b.HasOne("Payment.Domain.Entities.Transaction", "Transaction")
-                        .WithMany("Refunds")
-                        .HasForeignKey("TransactionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_refunds_transactions_transaction_id");
-
-                    b.Navigation("Transaction");
-                });
-
             modelBuilder.Entity("Payment.Domain.Entities.RoutingRule", b =>
                 {
                     b.HasOne("Payment.Domain.Entities.ConnectorConfiguration", "FallbackConnectorConfig")
@@ -1855,8 +1778,6 @@ namespace Payment.Infrastructure.Persistence.Migrations
                     b.Navigation("Captures");
 
                     b.Navigation("Details");
-
-                    b.Navigation("Refunds");
                 });
 #pragma warning restore 612, 618
         }
