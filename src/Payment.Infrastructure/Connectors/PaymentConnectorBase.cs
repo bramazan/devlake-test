@@ -8,10 +8,10 @@ using Payment.Domain.Models;
 
 namespace Payment.Infrastructure.Connectors;
 
-public abstract class PaymentConnectorBase : IConnector
+public abstract class PaymentConnectorBase : IGateway
 {
     public abstract Guid ConnectorConfigId { get; }
-    public abstract string ConnectorName { get; }
+    public abstract string GatewayName { get; }
     public abstract ConnectorType ConnectorType { get; }
     public abstract IReadOnlyList<string> SupportedCurrencies { get; }
     public abstract IReadOnlyList<string> SupportedCardBrands { get; }

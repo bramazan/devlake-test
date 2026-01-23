@@ -11,7 +11,7 @@ using Payment.Infrastructure.Connectors.Nestpay.Models;
 
 namespace Payment.Infrastructure.Connectors.Nestpay;
 
-public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthConnector, IVoidConnector, IRefundConnector
+public class NestpayConnector : XmlConnectorBase, IPaymentGateway, IPreAuthGateway, IVoidGateway, IRefundGateway, IQueryGateway
 {
     private readonly NestpayTransformer _transformer;
 
@@ -26,7 +26,7 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
     }
 
     public override Guid ConnectorConfigId => Guid.Empty; // Not used in this context
-    public override string ConnectorName => "Nestpay";
+    public override string GatewayName => "Nestpay";
     public override ConnectorType ConnectorType => ConnectorType.Nestpay;
     public override IReadOnlyList<string> SupportedCurrencies => new[] { "TRY", "USD", "EUR" };
     public override IReadOnlyList<string> SupportedCardBrands => new[] { "Visa", "MasterCard" };
@@ -539,6 +539,7 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
     private QueryResponse TransformQueryResponse(CC5Response cc5Response, string transactionId)
     {
         var isSuccess = cc5Response.ProcReturnCode == "00";
+        var extra = cc5Response.Extra;
 
         if (isSuccess)
         {
@@ -546,12 +547,22 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
             {
                 IsSuccess = true,
                 TransactionId = transactionId,
-                OrderId = cc5Response.OrderId,
-                TransId = cc5Response.TransId,
-                AuthCode = cc5Response.AuthCode,
-                HostReference = cc5Response.HostRefNum,
+                OrderId = cc5Response.OrderId ?? extra?.OrdId,
+                TransId = cc5Response.TransId ?? extra?.TransId,
+                AuthCode = cc5Response.AuthCode ?? extra?.AuthCode,
+                HostReference = cc5Response.HostRefNum ?? extra?.HostRefNum,
                 Status = cc5Response.Response,
-                ProcReturnCode = cc5Response.ProcReturnCode
+                ProcReturnCode = cc5Response.ProcReturnCode ?? extra?.ProcRetCd,
+                
+                // Extra alanlarından zenginleştirilmiş bilgiler
+                TransactionStatus = extra?.TransStat,
+                ChargeType = extra?.ChargeTypeCd,
+                OriginalAmount = ParseAmount(extra?.OrigTransAmt),
+                CapturedAmount = ParseAmount(extra?.CaptureAmt),
+                AuthorizationDate = ParseDateTime(extra?.AuthDttm),
+                CaptureDate = ParseDateTime(extra?.CaptureDttm),
+                SettlementId = extra?.SettleId,
+                TransactionDate = ParseDateTime(extra?.TrxDate)
             };
         }
 
@@ -559,17 +570,55 @@ public class NestpayConnector : XmlConnectorBase, IPaymentConnector, IPreAuthCon
         {
             IsSuccess = false,
             TransactionId = transactionId,
-            OrderId = cc5Response.OrderId,
+            OrderId = cc5Response.OrderId ?? extra?.OrdId,
             Status = cc5Response.Response,
-            ProcReturnCode = cc5Response.ProcReturnCode,
+            ProcReturnCode = cc5Response.ProcReturnCode ?? extra?.ProcRetCd,
+            TransactionStatus = extra?.TransStat,
             Error = new PaymentError
             {
                 Code = MapErrorCode(cc5Response.ProcReturnCode),
-                Message = cc5Response.ErrMsg ?? "Query failed",
-                ConnectorCode = cc5Response.ProcReturnCode,
-                ConnectorMessage = cc5Response.ErrMsg
+                Message = cc5Response.ErrMsg ?? extra?.HostMsg ?? "Query failed",
+                ConnectorCode = cc5Response.ProcReturnCode ?? extra?.ErrorCode,
+                ConnectorMessage = cc5Response.ErrMsg ?? extra?.HostMsg
             }
         };
+    }
+
+    /// <summary>
+    /// NestPay tutar formatını parse eder (ondalık ayırıcı olmadan gelen değer)
+    /// </summary>
+    private static decimal? ParseAmount(string? amountStr)
+    {
+        if (string.IsNullOrWhiteSpace(amountStr))
+            return null;
+        
+        // NestPay tutarları cent/kuruş cinsinden döner (örn: 1000 = 10.00 TL)
+        if (decimal.TryParse(amountStr, out var amount))
+            return amount / 100m;
+        
+        return null;
+    }
+
+    /// <summary>
+    /// NestPay tarih formatlarını parse eder
+    /// Format: "yyyy-MM-dd HH:mm:ss.S" veya "yyyyMMdd HH:mm:ss"
+    /// </summary>
+    private static DateTime? ParseDateTime(string? dateStr)
+    {
+        if (string.IsNullOrWhiteSpace(dateStr))
+            return null;
+        
+        // "yyyy-MM-dd HH:mm:ss.S" formatı
+        if (DateTime.TryParse(dateStr, out var date))
+            return date;
+        
+        // "yyyyMMdd HH:mm:ss" formatı
+        if (DateTime.TryParseExact(dateStr, "yyyyMMdd HH:mm:ss", 
+            System.Globalization.CultureInfo.InvariantCulture, 
+            System.Globalization.DateTimeStyles.None, out date))
+            return date;
+        
+        return null;
     }
 
 

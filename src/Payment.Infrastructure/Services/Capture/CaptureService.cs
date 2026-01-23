@@ -99,7 +99,7 @@ public class CaptureService : global::Payment.Application.Interfaces.ICaptureSer
 
             // 5. Get Connector
             var connector = _connectorRouter.GetConnector(connectorConfig);
-            if (connector is not IPreAuthConnector preAuthConnector)
+            if (connector is not IPreAuthGateway preAuthConnector)
             {
                 _logger.LogWarning(
                     "Capture connector not available: TransactionId={TransactionId}, Connector={Connector}",

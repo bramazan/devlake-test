@@ -7,7 +7,7 @@ public interface IConnectorRouter
 {
     /// <summary>
     /// Gets the connector for the specified configuration.
-    /// The returned connector implements all supported interfaces (IPaymentConnector, IVoidConnector, IPreAuthConnector).
+    /// The returned connector implements all supported interfaces (IPaymentGateway, IVoidGateway, IPreAuthGateway).
     /// </summary>
-    IPaymentConnector GetConnector(ConnectorConfiguration config);
+    IPaymentGateway GetConnector(ConnectorConfiguration config);
 }

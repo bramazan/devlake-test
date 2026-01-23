@@ -18,12 +18,12 @@ public class ConnectorRouter : IConnectorRouter
         _metricsCollector = metricsCollector;
     }
 
-    public IPaymentConnector GetConnector(ConnectorConfiguration config)
+    public IPaymentGateway GetConnector(ConnectorConfiguration config)
     {
         // All connectors currently use NestpayConnector implementation
         // Bank differentiation is done via ConnectorConfiguration credentials
-        // NestpayConnector implements all interfaces: IPaymentConnector, IVoidConnector, IRefundConnector, IPreAuthConnector
-        IPaymentConnector connector = _serviceProvider.GetRequiredService<NestpayConnector>();
+        // NestpayConnector implements all interfaces: IPaymentGateway, IVoidGateway, IRefundGateway, IPreAuthGateway
+        IPaymentGateway connector = _serviceProvider.GetRequiredService<NestpayConnector>();
 
         var loggingDecorator = new Connectors.Decorators.LoggingConnectorDecorator(connector, _serviceProvider);
         return new Connectors.Decorators.MetricCollectingConnectorDecorator(loggingDecorator, _metricsCollector);

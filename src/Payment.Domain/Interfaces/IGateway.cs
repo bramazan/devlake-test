@@ -7,7 +7,12 @@ using Payment.Domain.Models;
 
 namespace Payment.Domain.Interfaces;
 
-public interface IConnector
+/// <summary>
+/// Base interface for payment gateways.
+/// Gateway = Bank/PSP entegrasyon kodu (NestPay, İşbank, Garanti vb.)
+/// Connector (entity) = Kurum bilgisi (DB'de saklanır)
+/// </summary>
+public interface IGateway
 {
     /// <summary>
     /// Connector konfigürasyon ID'si (Master DB: connector_configurations.id)
@@ -15,9 +20,9 @@ public interface IConnector
     Guid ConnectorConfigId { get; }
     
     /// <summary>
-    /// Connector adı (Master DB: connector_configurations.name)
+    /// Gateway adı (NestPay, İşbank, vb.)
     /// </summary>
-    string ConnectorName { get; }
+    string GatewayName { get; }
     
     /// <summary>
     /// Connector tipi (Master DB: connectors.type)
@@ -25,12 +30,12 @@ public interface IConnector
     ConnectorType ConnectorType { get; }
     
     /// <summary>
-    /// Desteklenen para birimleri (Master DB: connector_configurations.supported_currencies - JSONB'den)
+    /// Desteklenen para birimleri
     /// </summary>
     IReadOnlyList<string> SupportedCurrencies { get; }
     
     /// <summary>
-    /// Desteklenen kart markaları (Master DB: connector_configurations.supported_card_brands - JSONB'den)
+    /// Desteklenen kart markaları
     /// </summary>
     IReadOnlyList<string> SupportedCardBrands { get; }
     
@@ -40,17 +45,17 @@ public interface IConnector
     IReadOnlyList<int> SupportedInstallments { get; }
     
     /// <summary>
-    /// Timeout süresi (Master DB: connector_configurations.timeout_seconds)
+    /// Timeout süresi
     /// </summary>
     int TimeoutSeconds { get; }
     
     /// <summary>
-    /// Retry sayısı (Master DB: connector_configurations.retry_count)
+    /// Retry sayısı
     /// </summary>
     int RetryCount { get; }
     
     /// <summary>
-    /// Aktif durumu (Master DB: connector_configurations.is_active)
+    /// Aktif durumu
     /// </summary>
     bool IsActive { get; }
     

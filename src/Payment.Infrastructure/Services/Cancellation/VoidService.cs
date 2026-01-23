@@ -89,7 +89,7 @@ public class VoidService : global::Payment.Application.Interfaces.IVoidService
 
             // 4. Get Connector
             var connector = _connectorRouter.GetConnector(connectorConfig);
-            if (connector is not IVoidConnector voidConnector)
+            if (connector is not IVoidGateway voidConnector)
             {
                 _logger.LogWarning(
                     "Void connector not available: TransactionId={TransactionId}, Connector={Connector}",

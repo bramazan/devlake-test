@@ -209,8 +209,8 @@ public abstract class XmlConnectorBase : PaymentConnectorBase
         return Task.FromResult(new HealthCheckResult
         {
             IsHealthy = true,
-            Message = $"{ConnectorName} connector is healthy",
-            ConnectorName = ConnectorName,
+            Message = $"{GatewayName} connector is healthy",
+            GatewayName = GatewayName,
             CheckedAt = DateTime.UtcNow
         });
     }

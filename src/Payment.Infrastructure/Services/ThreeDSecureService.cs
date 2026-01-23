@@ -127,7 +127,7 @@ public class ThreeDSecureService : IThreeDSecureService
 
             // 7. Call Connector Initialize3DSecureAsync
             _logger.LogInformation("3DS Init started: TransactionId={TransactionId}, Connector={Connector}", 
-                transactionId, connector.ConnectorName);
+                transactionId, connector.GatewayName);
 
             var resultData = await connector.Initialize3DSecureAsync(routerData, ct);
 
@@ -491,7 +491,7 @@ public class ThreeDSecureService : IThreeDSecureService
 
             // 6. Execute 3DS Complete
             _logger.LogInformation("3DS Complete calling connector: TransactionId={TransactionId}, Connector={Connector}",
-                transactionId, connector.ConnectorName);
+                transactionId, connector.GatewayName);
 
             var resultData = await connector.Complete3DSecureAsync(routerData, ct);
 

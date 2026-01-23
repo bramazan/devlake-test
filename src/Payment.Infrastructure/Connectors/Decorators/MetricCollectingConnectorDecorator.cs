@@ -5,19 +5,19 @@ using Payment.Domain.Models.ThreeDSecure;
 
 namespace Payment.Infrastructure.Connectors.Decorators;
 
-public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnector, IPreAuthConnector, IRefundConnector
+public class MetricCollectingConnectorDecorator : IPaymentGateway, IVoidGateway, IPreAuthGateway, IRefundGateway, IQueryGateway
 {
-    private readonly IPaymentConnector _inner;
+    private readonly IPaymentGateway _inner;
     private readonly IMetricsCollector _metrics;
 
-    public MetricCollectingConnectorDecorator(IPaymentConnector inner, IMetricsCollector metrics)
+    public MetricCollectingConnectorDecorator(IPaymentGateway inner, IMetricsCollector metrics)
     {
         _inner = inner;
         _metrics = metrics;
     }
 
     public Guid ConnectorConfigId => _inner.ConnectorConfigId;
-    public string ConnectorName => _inner.ConnectorName;
+    public string GatewayName => _inner.GatewayName;
     public Domain.Enums.ConnectorType ConnectorType => _inner.ConnectorType;
     public IReadOnlyList<string> SupportedCurrencies => _inner.SupportedCurrencies;
     public IReadOnlyList<string> SupportedCardBrands => _inner.SupportedCardBrands;
@@ -48,13 +48,19 @@ public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnec
         finally
         {
             sw.Stop();
-            await _metrics.RecordTransactionAsync(ConnectorName, success, sw.ElapsedMilliseconds);
+            await _metrics.RecordTransactionAsync(GatewayName, success, sw.ElapsedMilliseconds);
         }
     }
 
     public Task<PaymentRouterData<QueryRequest, QueryResponse>> QueryPaymentAsync(
         PaymentRouterData<QueryRequest, QueryResponse> routerData, CancellationToken ct = default)
-        => _inner.QueryPaymentAsync(routerData, ct);
+    {
+        if (_inner is IQueryGateway queryConnector)
+        {
+            return queryConnector.QueryPaymentAsync(routerData, ct);
+        }
+        throw new NotSupportedException($"Connector {_inner.GatewayName} does not support query operations");
+    }
 
 
     public Task<PaymentRouterData<ThreeDSecureInitRequest, ThreeDSecureInitResponse>> Initialize3DSecureAsync(
@@ -80,7 +86,7 @@ public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnec
         finally
         {
             sw.Stop();
-            await _metrics.RecordTransactionAsync(ConnectorName, success, sw.ElapsedMilliseconds);
+            await _metrics.RecordTransactionAsync(GatewayName, success, sw.ElapsedMilliseconds);
         }
     }
 
@@ -90,41 +96,41 @@ public class MetricCollectingConnectorDecorator : IPaymentConnector, IVoidConnec
     public Task<PaymentRouterData<VoidRequest, VoidResponse>> ProcessVoidAsync(
         PaymentRouterData<VoidRequest, VoidResponse> routerData, CancellationToken ct = default)
     {
-        if (_inner is IVoidConnector voidConnector)
+        if (_inner is IVoidGateway voidConnector)
         {
             return voidConnector.ProcessVoidAsync(routerData, ct);
         }
-        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support void operations");
+        throw new NotSupportedException($"Connector {_inner.GatewayName} does not support void operations");
     }
 
 
     public Task<PaymentRouterData<PaymentRequest, PaymentResponse>> ProcessPreAuthAsync(
         PaymentRouterData<PaymentRequest, PaymentResponse> routerData, CancellationToken ct = default)
     {
-        if (_inner is IPreAuthConnector preAuthConnector)
+        if (_inner is IPreAuthGateway preAuthConnector)
         {
             return preAuthConnector.ProcessPreAuthAsync(routerData, ct);
         }
-        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support pre-auth operations");
+        throw new NotSupportedException($"Connector {_inner.GatewayName} does not support pre-auth operations");
     }
 
     public Task<PaymentRouterData<CaptureRequest, CaptureResponse>> ProcessCaptureAsync(
         PaymentRouterData<CaptureRequest, CaptureResponse> routerData, CancellationToken ct = default)
     {
-        if (_inner is IPreAuthConnector preAuthConnector)
+        if (_inner is IPreAuthGateway preAuthConnector)
         {
             return preAuthConnector.ProcessCaptureAsync(routerData, ct);
         }
-        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support capture operations");
+        throw new NotSupportedException($"Connector {_inner.GatewayName} does not support capture operations");
     }
 
     public Task<PaymentRouterData<RefundRequest, RefundResponse>> ProcessRefundAsync(
         PaymentRouterData<RefundRequest, RefundResponse> routerData, CancellationToken ct = default)
     {
-        if (_inner is IRefundConnector refundConnector)
+        if (_inner is IRefundGateway refundConnector)
         {
             return refundConnector.ProcessRefundAsync(routerData, ct);
         }
-        throw new NotSupportedException($"Connector {_inner.ConnectorName} does not support refund operations");
+        throw new NotSupportedException($"Connector {_inner.GatewayName} does not support refund operations");
     }
 }

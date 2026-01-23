@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<Payment.Application.Interfaces.IVoidService, VoidService>();
         services.AddScoped<Payment.Application.Interfaces.ICaptureService, CaptureService>();
         services.AddScoped<Payment.Application.Interfaces.IRefundService, RefundService>();
+        services.AddScoped<Payment.Application.Interfaces.IQueryService, Payment.Infrastructure.Services.Query.QueryService>();
         
         // Facade
         services.AddScoped<IPaymentService, PaymentService>();

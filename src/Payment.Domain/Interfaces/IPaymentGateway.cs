@@ -6,11 +6,11 @@ using Payment.Domain.Models.ThreeDSecure;
 namespace Payment.Domain.Interfaces;
 
 /// <summary>
-/// Unified interface for payment connectors.
-/// Includes Non-3D payment, 3D Secure, and query functionality.
+/// Unified interface for payment gateways.
+/// Includes Non-3D payment, 3D Secure functionality.
 /// All Turkish banks support both Non-3D and 3D Secure payments.
 /// </summary>
-public interface IPaymentConnector : IConnector
+public interface IPaymentGateway : IGateway
 {
     #region Non-3D Payment
 
@@ -20,14 +20,6 @@ public interface IPaymentConnector : IConnector
     Task<PaymentRouterData<PaymentRequest, PaymentResponse>> ProcessPaymentAsync(
         PaymentRouterData<PaymentRequest, PaymentResponse> routerData,
         CancellationToken ct = default);
-    
-    /// <summary>
-    /// İşlem sorgulama - OrderInquiry
-    /// </summary>
-    Task<PaymentRouterData<QueryRequest, QueryResponse>> QueryPaymentAsync(
-        PaymentRouterData<QueryRequest, QueryResponse> routerData,
-        CancellationToken ct = default);
-
 
     #endregion
 

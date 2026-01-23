@@ -4,10 +4,13 @@ using Payment.Domain.Models;
 
 namespace Payment.Domain.Interfaces;
 
-public interface IRefundConnector : IConnector
+/// <summary>
+/// Refund gateway interface - İade işlemleri
+/// </summary>
+public interface IRefundGateway : IGateway
 {
     /// <summary>
-    /// İade işlemi - api_logs tablosuna kaydedilir
+    /// İade işlemi - Gün sonu kapandıktan sonra
     /// </summary>
     Task<PaymentRouterData<RefundRequest, RefundResponse>> ProcessRefundAsync(
         PaymentRouterData<RefundRequest, RefundResponse> routerData,

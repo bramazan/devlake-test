@@ -4,10 +4,13 @@ using Payment.Domain.Models;
 
 namespace Payment.Domain.Interfaces;
 
-public interface IVoidConnector : IConnector
+/// <summary>
+/// Void gateway interface - İptal işlemleri
+/// </summary>
+public interface IVoidGateway : IGateway
 {
     /// <summary>
-    /// İptal işlemi - api_logs tablosuna kaydedilir
+    /// İptal işlemi - Gün sonu kapanmadan önce
     /// </summary>
     Task<PaymentRouterData<VoidRequest, VoidResponse>> ProcessVoidAsync(
         PaymentRouterData<VoidRequest, VoidResponse> routerData,

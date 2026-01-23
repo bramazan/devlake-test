@@ -111,7 +111,7 @@ public class RefundService : Payment.Application.Interfaces.IRefundService
             var connector = _connectorRouter.GetConnector(connectorConfig);
 
             // Check if connector supports refund operations
-            if (connector is not IRefundConnector refundConnector)
+            if (connector is not IRefundGateway refundConnector)
             {
                 _logger.LogWarning(
                     "Refund not available: TransactionId={TransactionId}, Connector={Connector}",

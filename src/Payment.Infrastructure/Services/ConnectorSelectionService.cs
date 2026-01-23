@@ -90,7 +90,7 @@ public class ConnectorSelectionService : IConnectorSelectionService
         }
 
         _logger.LogInformation(
-            "Selected ConnectorConfig: {ConfigName} (ID: {ConfigId}), Connector: {ConnectorName}, Bank: {BankCode}",
+            "Selected ConnectorConfig: {ConfigName} (ID: {ConfigId}), Connector: {GatewayName}, Bank: {BankCode}",
             connectorConfig.Name,
             connectorConfig.Id,
             connectorConfig.Connector?.Name,

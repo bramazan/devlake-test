@@ -2,7 +2,12 @@ using Payment.Domain.Models;
 
 namespace Payment.Domain.Interfaces;
 
-public interface IPreAuthConnector : IConnector
+/// <summary>
+/// Pre-authorization gateway interface.
+/// PreAuth = Kart limitini bloke et, para çekme
+/// Capture = Bloke edilen tutarı çek
+/// </summary>
+public interface IPreAuthGateway : IGateway
 {
     /// <summary>
     /// PreAuth işlemi - Kart limitini bloke eder, para çekmez
@@ -18,4 +23,3 @@ public interface IPreAuthConnector : IConnector
         PaymentRouterData<CaptureRequest, CaptureResponse> routerData,
         CancellationToken ct = default);
 }
-

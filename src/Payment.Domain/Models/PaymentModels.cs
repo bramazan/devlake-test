@@ -134,5 +134,28 @@ public class QueryResponse
     public decimal? Amount { get; set; }
     public string? Currency { get; set; }
     public PaymentError? Error { get; set; }
+    
+    // Zenginleştirilmiş alanlar - Banka sorgulama yanıtlarından
+    
+    /// <summary>İşlem durumu: D(Declined), A(Auth), C(Capture), PN(Pending), CNCL(Cancelled), ERR(Error), S(Sale), R(Reversal), V(Void)</summary>
+    public string? TransactionStatus { get; set; }
+    
+    /// <summary>İşlem tipi: S(Sale), C(Credit/Refund)</summary>
+    public string? ChargeType { get; set; }
+    
+    /// <summary>Orijinal/Ön otorizasyon tutarı</summary>
+    public decimal? OriginalAmount { get; set; }
+    
+    /// <summary>Kapama tutarı</summary>
+    public decimal? CapturedAmount { get; set; }
+    
+    /// <summary>Otorizasyon tarihi</summary>
+    public DateTime? AuthorizationDate { get; set; }
+    
+    /// <summary>Kapama tarihi</summary>
+    public DateTime? CaptureDate { get; set; }
+    
+    /// <summary>Gün sonu numarası</summary>
+    public string? SettlementId { get; set; }
 }
 
