@@ -9,6 +9,7 @@ public class ThreeDSecureCallbackData
 {
     public string TransactionId { get; set; }
     public string MdStatus { get; set; }
+    public string Md { get; set; }  // The 3D Secure token needed for provisioning
     public string Cavv { get; set; }
     public string Eci { get; set; }
     public string Xid { get; set; }

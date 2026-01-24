@@ -1315,6 +1315,11 @@ namespace Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("inet")
                         .HasColumnName("ip_address");
 
+                    b.Property<string>("Md")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("md");
+
                     b.Property<string>("MdStatus")
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)")

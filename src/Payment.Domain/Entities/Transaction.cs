@@ -325,10 +325,10 @@ public class Transaction : BaseEntity, IAggregateRoot
     /// <summary>
     /// Sets 3D Secure verification data. Creates TransactionDetails if needed.
     /// </summary>
-    public void Set3DSecureData(string? cavv, string? eci, string? xid, string? mdStatus)
+    public void Set3DSecureData(string? cavv, string? eci, string? xid, string? mdStatus, string? md)
     {
         EnsureDetailsExists();
-        Details!.SetThreeDSecureData(cavv, eci, xid, mdStatus);
+        Details!.SetThreeDSecureData(cavv, eci, xid, mdStatus, md);
     }
 
     private void EnsureDetailsExists()

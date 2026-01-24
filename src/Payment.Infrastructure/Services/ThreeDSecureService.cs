@@ -84,8 +84,8 @@ public class ThreeDSecureService : IThreeDSecureService
                     $"Cannot init 3DS for transaction in status {transaction.Status}");
             }
 
-            // 3. Generate 3DS Session ID
-            var threeDSessionId = Guid.NewGuid().ToString("N");
+            // 3. Generate 3DS Session ID (Use TransactionId to ensure we can find it later)
+            var threeDSessionId = transactionId.ToString();
             
             // 4. Get Connector Configuration
             var connectorConfig = await _connectorConfigRepository.GetByIdAsync(transaction.ConnectorConfigId, ct);
@@ -358,6 +358,7 @@ public class ThreeDSecureService : IThreeDSecureService
                 Cavv = request.Cavv ?? "",
                 Eci = request.Eci ?? "",
                 Xid = request.Xid ?? "",
+                Md = request.Md ?? "", // Map Md
                 Hash = request.Hash ?? ""
             };
 
@@ -365,7 +366,7 @@ public class ThreeDSecureService : IThreeDSecureService
 
             // 5. Set 3DS data on transaction details
             var safeMdStatus = request.MdStatus?.Length > 1 ? request.MdStatus.Substring(0, 1) : request.MdStatus;
-            transaction.Set3DSecureData(request.Cavv, request.Eci, request.Xid, safeMdStatus);
+            transaction.Set3DSecureData(request.Cavv, request.Eci, request.Xid, safeMdStatus, request.Md); // Pass Md
 
             // 6. Update transaction status based on mdStatus
             bool isSuccessful = request.MdStatus == "1" && verificationResult.IsValid;
@@ -476,7 +477,8 @@ public class ThreeDSecureService : IThreeDSecureService
                     ["Cavv"] = transaction.Details?.Cavv ?? "",
                     ["Eci"] = transaction.Details?.Eci ?? "",
                     ["Xid"] = transaction.Details?.Xid ?? "",
-                    ["MdStatus"] = transaction.Details?.MdStatus ?? ""
+                    ["MdStatus"] = transaction.Details?.MdStatus ?? "",
+                    ["Md"] = transaction.Details?.Md ?? "" // Pass Md to connector
                 },
                 Card = request.Card
             };

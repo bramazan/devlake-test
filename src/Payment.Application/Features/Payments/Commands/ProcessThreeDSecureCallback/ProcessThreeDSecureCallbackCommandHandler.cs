@@ -29,6 +29,7 @@ public class ProcessThreeDSecureCallbackCommandHandler : IRequestHandler<Process
             request.Cavv,
             request.Eci,
             request.Xid,
+            request.MD, // Pass MD (mapped from request form data)
             request.Hash,
             cancellationToken);
 

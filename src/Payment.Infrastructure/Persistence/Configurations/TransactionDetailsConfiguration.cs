@@ -42,6 +42,10 @@ public class TransactionDetailsConfiguration : IEntityTypeConfiguration<Transact
         
         builder.Property(d => d.Xid)
             .HasMaxLength(50);
+            
+        // Added missing Md config
+        builder.Property(d => d.Md)
+             .HasMaxLength(500); // Token can be long
         
         builder.Property(d => d.ThreeDsServerTransId)
             .HasMaxLength(50);

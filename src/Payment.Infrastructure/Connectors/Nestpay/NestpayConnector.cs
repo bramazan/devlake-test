@@ -175,7 +175,7 @@ public class NestpayConnector : XmlConnectorBase, IPaymentGateway, IPreAuthGatew
             { "failUrl", failUrl },
             { "rnd", rnd },
             { "storetype", "3d_pay_hosting" },
-            { "islemtipi", tranType },
+            { "trantype", tranType },
             { "currency", GetNumericCurrencyCode(request.Currency) },
             { "encoding", "UTF-8" },
             { "lang", "tr" },
@@ -278,39 +278,16 @@ public class NestpayConnector : XmlConnectorBase, IPaymentGateway, IPreAuthGatew
         var config = routerData.ConnectorConfig;
 
         // Extract 3D params
-        var md = request.CallbackParameters.GetValueOrDefault("MdStatus"); // Wait, MD is likely stored in a specific key?
-        // Usage in service: ["MdStatus"] = details.MdStatus
-        // BUT NestPay expects "Md" (the actual token), NOT "MdStatus" (the status code 1).
-        // Check Service: details.SetThreeDSecureData(cavv, eci, xid, mdStatus).
-        // It seems `mdStatus` is the status code. Where is the actual MD value?
-        // NestPay returns `md` (the token) and `mdStatus` (the status).
-        // TransactionDetails entity stores `MdStatus`. Does it store `Md`?
-        // Checking TransactionDetails... It likely DOES NOT store the full `Md` token if it's named `MdStatus`.
-        // Let's check `TransactionDetails` entity properties if I can. 
-        // Assuming for now we map what we have.
+        // Note: MdStatus is merely the status code (1, 2, 3, 4). The actual 3D token is "Md".
+        // We now correctly pass "Md" via CallbackParameters thanks to previous fixes.
+        var md = request.CallbackParameters.GetValueOrDefault("Md"); 
         
-        // RE-READING SNIPPET:
-        // Callback returns `mdStatus`, `md`, `xid`, `eci`, `cavv`.
-        // PaymentService.ProcessThreeDSecureCallbackAsync takes `mdStatus`, `cavv`, `eci`, `xid`, `hash`.
-        // It DOES NOT taking `md`?
-        // InitThreeDSecureAsync -> Verify -> Update Transaction.
-        // WE MISSED THE `md` PARAMETER IN PAYMENT SERVICE CALLBACK!
-        // NestPay needs `Md` (the token) for the final request.
-        
-        // CRITICAL MISSING PIECE: We need to modify PaymentService to accept `md` token and store it.
-        // However, I can't modify all layers right now easily without expanding scope.
-        // BUT looking at `ThreeDSecureCallbackData` in Domain -> It has `MdStatus`, `Cavv`, `Eci`, `Xid`, `Hash`.
-        // Is `MdStatus` actually storing the `Md` token? No, usually it's "1".
-        
-        // If we can't send `Md` token, the auth will fail.
-        // I will assume `Xid` or `Cavv` might be enough or map `Md` to one of the fields if possible?
-        // No, `Md` is distinct.
-        //
-        // Let's look at `ProcessCaptureAsync` logic. 
-        // It sends `CC5Request`.
-        //
-        // I will construct the CC5Request with what I have.
-        
+        // Validation: If Md is missing for extensive 3D, it might fail, but let's try.
+        if (string.IsNullOrEmpty(md))
+        {
+             Logger.LogWarning("NestPay Complete3DSecure: Md token is missing in callback parameters!");
+        }
+
          var cc5Request = new CC5Request
          {
              // Zorunlu Alanlar
@@ -325,7 +302,7 @@ public class NestpayConnector : XmlConnectorBase, IPaymentGateway, IPreAuthGatew
              Total = routerData.Request.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
 
              // 3D Secure Alanları
-             Md = md,
+             Md = md, // Mapping the real Md token
              PayerSecurityLevel = request.CallbackParameters.GetValueOrDefault("Eci"),
              PayerTxnId = request.CallbackParameters.GetValueOrDefault("Xid"),
              PayerAuthenticationCode = request.CallbackParameters.GetValueOrDefault("Cavv")

@@ -190,6 +190,7 @@ public class PaymentService : IPaymentService
         string? cavv,
         string? eci,
         string? xid,
+        string? md, // Added MD
         string? hash,
         CancellationToken ct = default)
     {
@@ -202,6 +203,7 @@ public class PaymentService : IPaymentService
                 Cavv = cavv,
                 Eci = eci,
                 Xid = xid,
+                Md = md, // Added MD
                 Hash = hash
             };
 

@@ -55,12 +55,24 @@ public class ThreeDSecureController : ControllerBase
 /// </summary>
 public class ThreeDSecureCallbackFormData
 {
+    [FromForm(Name = "md")]
     public string? MD { get; set; }
+    
+    [FromForm(Name = "PaRes")]
     public string? PaRes { get; set; }
+    
     [FromForm(Name = "mdStatus")]
     public string? MdStatus { get; set; }
+    
+    [FromForm(Name = "xid")]
     public string? Xid { get; set; }
+    
+    [FromForm(Name = "cavv")]
     public string? Cavv { get; set; }
+    
+    [FromForm(Name = "eci")]
     public string? Eci { get; set; }
+    
+    [FromForm(Name = "hash")]
     public string? Hash { get; set; }
 }

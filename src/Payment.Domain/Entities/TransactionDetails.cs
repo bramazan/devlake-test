@@ -17,6 +17,7 @@ public class TransactionDetails : BaseEntity
     // 3D Secure Fields
     public SecureType? SecureType { get; private set; }
     public string? MdStatus { get; private set; } // 0-9
+    public string? Md { get; private set; } // The 3D Secure token
     public string? Cavv { get; private set; }
     public string? Eci { get; private set; }
     public string? Xid { get; private set; }
@@ -59,12 +60,13 @@ public class TransactionDetails : BaseEntity
         SecureType = secureType;
     }
     
-    public void SetThreeDSecureData(string? cavv, string? eci, string? xid, string? mdStatus, string? threeDsServerTransId = null)
+    public void SetThreeDSecureData(string? cavv, string? eci, string? xid, string? mdStatus, string? md, string? threeDsServerTransId = null)
     {
         Cavv = cavv;
         Eci = eci;
         Xid = xid;
         MdStatus = mdStatus;
+        Md = md;
         ThreeDsServerTransId = threeDsServerTransId;
     }
     

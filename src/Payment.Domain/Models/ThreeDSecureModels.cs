@@ -71,6 +71,7 @@ public class Complete3DSecureRequest
     public string? Cavv { get; set; }
     public string? Eci { get; set; }
     public string? Xid { get; set; }
+    public string? Md { get; set; } // Added Md property (Nestpay token)
     public string? Hash { get; set; }
     
     // Optional card info for completion step (if connector requires it)

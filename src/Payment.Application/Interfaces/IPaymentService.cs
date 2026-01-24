@@ -18,6 +18,7 @@ public interface IPaymentService
         string? cavv, 
         string? eci, 
         string? xid, 
+        string? md, // Added MD parameter
         string? hash, 
         CancellationToken ct = default);
     
